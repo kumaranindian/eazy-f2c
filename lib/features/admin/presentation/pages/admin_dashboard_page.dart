@@ -15,6 +15,7 @@ import 'package:f2c/features/admin/presentation/pages/packaging/farmer_packaging
 import 'package:f2c/features/admin/presentation/pages/settings/admin_settings_page.dart';
 import 'package:f2c/features/admin/presentation/pages/transactions/admin_transactions_page.dart';
 import 'package:f2c/features/admin/presentation/pages/profit_report_page.dart';
+import 'package:f2c/features/admin/presentation/pages/reports/schedule_report_page.dart';
 import 'package:f2c/features/admin/providers/branch_providers.dart';
 import 'package:f2c/features/admin/providers/hub_providers.dart';
 import 'package:f2c/features/admin/providers/apartment_providers.dart';
@@ -505,13 +506,9 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> {
       );
     }
 
-    // Show Reports - Coming Soon
+    // Show Reports: schedule-wise ordered vs packed vs delivered
     if (_selectedMenu == 'Reports') {
-      return const ComingSoonBanner(
-        title: 'Advanced Reports',
-        description: 'Detailed reports including sales analysis, inventory reports, customer insights, and custom report generation will be available soon.',
-        icon: Icons.assessment_outlined,
-      );
+      return const ScheduleReportPage();
     }
 
     // Show Notifications - Coming Soon
