@@ -1422,7 +1422,10 @@ class _CreateOperationalScheduleWizardState
               final filteredProducts = _selectedFarmerIds.isEmpty
                   ? activeProducts
                   : activeProducts.where((p) => _selectedFarmerIds.contains(p.farmerId)).toList();
-              
+              filteredProducts.sort(
+                (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+              );
+
               if (filteredProducts.isEmpty) {
                 return Center(
                   child: Padding(
@@ -1452,10 +1455,26 @@ class _CreateOperationalScheduleWizardState
                 }
                 groupedProducts[farmerId]!.add(product);
               }
-              
+
+              // Sort farmer cards A→Z by farmer name; unknown farmers last
+              String? farmerNameFor(String farmerId) {
+                final index = _selectedFarmerIds.indexOf(farmerId);
+                return index >= 0 ? _selectedFarmerNames[index] : null;
+              }
+
+              final sortedGroups = groupedProducts.entries.toList()
+                ..sort((a, b) {
+                  final nameA = farmerNameFor(a.key);
+                  final nameB = farmerNameFor(b.key);
+                  if (nameA == null && nameB == null) return 0;
+                  if (nameA == null) return 1;
+                  if (nameB == null) return -1;
+                  return nameA.toLowerCase().compareTo(nameB.toLowerCase());
+                });
+
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: groupedProducts.entries.map((entry) {
+                children: sortedGroups.map((entry) {
                   final farmerId = entry.key;
                   final farmerProducts = entry.value as List<ProductModel>;
                   final farmerIndex = _selectedFarmerIds.indexOf(farmerId);
