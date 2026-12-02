@@ -1259,7 +1259,13 @@ class _CustomerDashboardPageState extends ConsumerState<CustomerDashboardPage> {
       }
 
       return true;
-    }).toList();
+    }).toList()
+      // Show products A→Z by the name customers see
+      ..sort(
+        (a, b) => a.product.displayName
+            .toLowerCase()
+            .compareTo(b.product.displayName.toLowerCase()),
+      );
 
     return Card(
       elevation: 2,
