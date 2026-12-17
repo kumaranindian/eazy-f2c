@@ -14,6 +14,7 @@ import 'package:f2c/features/customer/providers/customer_providers.dart';
 import 'package:f2c/features/customer/providers/schedule_cart_provider.dart';
 import 'package:f2c/features/customer/presentation/pages/cart_page.dart';
 import 'package:f2c/features/customer/presentation/pages/order_history_page_new.dart';
+import 'package:f2c/features/customer/services/schedule_cutoff.dart';
 import 'package:f2c/features/admin/models/operational_schedule_model.dart';
 import 'package:f2c/features/admin/models/product_model.dart';
 
@@ -189,133 +190,35 @@ class _CustomerDashboardPageState extends ConsumerState<CustomerDashboardPage> {
     return fallback;
   }
 
-  // Calculate the last day when ordering is available (max day in recurrenceDaysOfWeek)
-  DateTime _getLastOrderingDate(OperationalScheduleModel schedule) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-
-    // For one-time schedules, return the scheduled date
-    if (schedule.recurrenceType == ScheduleRecurrenceType.oneTime) {
-      return schedule.scheduledDate;
-    }
-
-    // For daily schedules, ordering is available every day, so return today
-    if (schedule.recurrenceType == ScheduleRecurrenceType.daily) {
-      final scheduleDate = DateTime(
-        schedule.scheduledDate.year,
-        schedule.scheduledDate.month,
-        schedule.scheduledDate.day,
-      );
-
-      if (today.isBefore(scheduleDate)) {
-        return scheduleDate;
-      }
-      return today;
-    }
-
-    // For weekly and custom days schedules, the last ordering day is the
-    // FURTHEST upcoming occurrence of any recurrence day — not the
-    // numerically largest day number. Using max() breaks windows that
-    // cross the week boundary (e.g. [7,1] = Sun+Mon, where Monday comes
-    // after Sunday but 1 < 7).
-    if (schedule.recurrenceType == ScheduleRecurrenceType.weekly ||
-        schedule.recurrenceType == ScheduleRecurrenceType.customDays) {
-      if (schedule.recurrenceDaysOfWeek.isEmpty) {
-        return schedule.scheduledDate;
-      }
-
-      final scheduleDate = DateTime(
-        schedule.scheduledDate.year,
-        schedule.scheduledDate.month,
-        schedule.scheduledDate.day,
-      );
-
-      // Start from today or schedule start date, whichever is later
-      final startDate = today.isBefore(scheduleDate) ? scheduleDate : today;
-
-      // Furthest upcoming occurrence of any ordering day.
-      // Dart weekday: 1=Monday ... 7=Sunday; % result is non-negative.
-      var cutoffDate = startDate;
-      for (final day in schedule.recurrenceDaysOfWeek) {
-        final daysAhead = (day - startDate.weekday) % 7;
-        final occurrence = startDate.add(Duration(days: daysAhead));
-        if (occurrence.isAfter(cutoffDate)) {
-          cutoffDate = occurrence;
-        }
-      }
-      return cutoffDate;
-    }
-
-    return schedule.scheduledDate;
-  }
+  // Last day ordering is open for this schedule (shared with the cart).
+  DateTime _getLastOrderingDate(OperationalScheduleModel schedule) =>
+      ScheduleCutoff.lastOrderingDate(schedule);
 
   // Check if schedule is past cutoff time
-  bool _isPastCutoff(OperationalScheduleModel schedule) {
-    final now = DateTime.now();
-    final cutoffDate = _getLastOrderingDate(schedule);
-
-    // Parse end time
-    try {
-      final timeParts = schedule.endTime.split(':');
-      if (timeParts.length >= 2) {
-        final hour = int.parse(timeParts[0]);
-        final minute = int.parse(timeParts[1]);
-        final cutoffDateTime = DateTime(
-          cutoffDate.year,
-          cutoffDate.month,
-          cutoffDate.day,
-          hour,
-          minute,
-        );
-        return now.isAfter(cutoffDateTime);
-      }
-    } catch (e) {
-      print('Error parsing time: $e');
-    }
-
-    return false;
-  }
+  bool _isPastCutoff(OperationalScheduleModel schedule) =>
+      ScheduleCutoff.isPastCutoff(schedule);
 
   // Get time remaining until cutoff
   String _getTimeRemaining(OperationalScheduleModel schedule) {
     final now = DateTime.now();
-    final cutoffDate = _getLastOrderingDate(schedule);
+    final cutoffDateTime = ScheduleCutoff.cutoffDateTime(schedule, now: now);
 
-    try {
-      final timeParts = schedule.endTime.split(':');
-      if (timeParts.length >= 2) {
-        final hour = int.parse(timeParts[0]);
-        final minute = int.parse(timeParts[1]);
-        final cutoffDateTime = DateTime(
-          cutoffDate.year,
-          cutoffDate.month,
-          cutoffDate.day,
-          hour,
-          minute,
-        );
-
-        if (now.isAfter(cutoffDateTime)) {
-          return 'Cutoff passed';
-        }
-
-        final duration = cutoffDateTime.difference(now);
-        final hours = duration.inHours;
-        final minutes = duration.inMinutes.remainder(60);
-
-        if (hours > 24) {
-          final days = hours ~/ 24;
-          return '$days day${days > 1 ? 's' : ''} left';
-        } else if (hours > 0) {
-          return '$hours hr${hours > 1 ? 's' : ''} $minutes min left';
-        } else {
-          return '$minutes min left';
-        }
-      }
-    } catch (e) {
-      print('Error calculating time: $e');
+    if (now.isAfter(cutoffDateTime)) {
+      return 'Cutoff passed';
     }
 
-    return '';
+    final duration = cutoffDateTime.difference(now);
+    final hours = duration.inHours;
+    final minutes = duration.inMinutes.remainder(60);
+
+    if (hours > 24) {
+      final days = hours ~/ 24;
+      return '$days day${days > 1 ? 's' : ''} left';
+    } else if (hours > 0) {
+      return '$hours hr${hours > 1 ? 's' : ''} $minutes min left';
+    } else {
+      return '$minutes min left';
+    }
   }
 
   int _getCrossAxisCount(double width) {

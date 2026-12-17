@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:f2c/features/customer/models/cart_item_model.dart';
 import 'package:f2c/features/customer/models/schedule_cart_model.dart';
 import 'package:f2c/features/admin/models/operational_schedule_model.dart';
+import 'package:f2c/features/customer/services/schedule_cutoff.dart';
 
 /// Provider for managing multiple schedule-based carts
 final scheduleCartsProvider = StateNotifierProvider<ScheduleCartsNotifier,
@@ -48,34 +49,9 @@ class ScheduleCartsNotifier
     return newCart;
   }
 
-  /// Calculate cutoff date time based on schedule's recurrence days
-  DateTime _calculateCutoffDateTime(OperationalScheduleModel schedule) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-
-    if (schedule.recurrenceDaysOfWeek.isEmpty) {
-      // If no recurrence days, use today with end time
-      return _parseDateTime(today, schedule.endTime);
-    }
-
-    // The last ordering day is the FURTHEST upcoming occurrence of any
-    // recurrence day — not the numerically largest day number. Using max()
-    // breaks windows that cross the week boundary (e.g. [7,1] = Sun+Mon,
-    // where Monday comes after Sunday but 1 < 7).
-    // Dart weekday: 1=Monday ... 7=Sunday. Dart's % is always non-negative,
-    // so (1 - 7) % 7 = 1 correctly wraps Monday to the next day.
-    DateTime cutoffDate = today;
-    for (final day in schedule.recurrenceDaysOfWeek) {
-      final daysAhead = (day - today.weekday) % 7;
-      final occurrence = today.add(Duration(days: daysAhead));
-      if (occurrence.isAfter(cutoffDate)) {
-        cutoffDate = occurrence;
-      }
-    }
-
-    // Combine with end time
-    return _parseDateTime(cutoffDate, schedule.endTime);
-  }
+  /// Calculate cutoff date time (shared with the customer dashboard).
+  DateTime _calculateCutoffDateTime(OperationalScheduleModel schedule) =>
+      ScheduleCutoff.cutoffDateTime(schedule);
 
   /// Calculate delivery date based on schedule's delivery slot config
   DateTime _calculateDeliveryDate(OperationalScheduleModel schedule) {
@@ -102,21 +78,6 @@ class ScheduleCartsNotifier
     }
 
     return schedule.deliveryDate ?? schedule.scheduledDate;
-  }
-
-  /// Parse time string and combine with date
-  DateTime _parseDateTime(DateTime date, String timeString) {
-    try {
-      final parts = timeString.split(':');
-      if (parts.length >= 2) {
-        final hour = int.parse(parts[0]);
-        final minute = int.parse(parts[1]);
-        return DateTime(date.year, date.month, date.day, hour, minute);
-      }
-    } catch (e) {
-      // If parsing fails, default to end of day
-    }
-    return DateTime(date.year, date.month, date.day, 23, 59);
   }
 
   /// Add item to a specific schedule's cart
