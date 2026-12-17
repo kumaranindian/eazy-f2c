@@ -1,13 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:f2c/core/shared/logger/app_logger.dart';
-import 'package:f2c/core/widgets/responsive_breakpoints.dart';
-import 'package:f2c/core/widgets/responsive_data_table.dart';
-import 'package:f2c/core/widgets/responsive_stat_cards_row.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/features/customer/models/order_model.dart';
 import 'package:f2c/features/admin/presentation/widgets/order_details_dialog.dart';
 import 'package:f2c/features/admin/providers/hub_providers.dart';
@@ -109,7 +105,7 @@ class _AdminDeliveryPageState extends ConsumerState<AdminDeliveryPage> {
     final now = DateTime.now();
     setState(() {
       _selectedDateFilter = filter;
-      
+
       switch (filter) {
         case 'All Time':
           _startDate = null;
@@ -150,75 +146,47 @@ class _AdminDeliveryPageState extends ConsumerState<AdminDeliveryPage> {
     final deliveredOrdersAsync = ref.watch(deliveredOrdersProvider);
     final pendingOrdersAsync = ref.watch(pendingOrdersProvider);
     final cancelledOrdersAsync = ref.watch(cancelledOrdersProvider);
-    final isNarrowAppBar =
-        ResponsiveBreakpoints.isMobile(MediaQuery.of(context).size.width);
 
+    // The whole tab is one scroll view at every width: the table is paginated
+    // (10 rows per page), so laying it out with shrinkWrap is cheap, and on
+    // phones it avoids squeezing the list into whatever height is left under
+    // the header, stats and filters.
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        title: const Text('Deliveries'),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.calendar_today_outlined),
-            onPressed: () {},
-            tooltip: DateFormat('dd MMM yyyy').format(DateTime.now()),
-          ),
-          // A full label + icon button doesn't fit next to the title and
-          // calendar icon on a narrow mobile viewport (it would overflow
-          // the AppBar), so collapse it to an icon-only button there.
-          if (isNarrowAppBar)
-            IconButton(
-              icon: const Icon(Icons.add_circle, color: Color(0xFF4CAF50)),
-              onPressed: () {},
-              tooltip: 'Create Delivery',
-            )
-          else
-            ElevatedButton.icon(
-              onPressed: () {},
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Create Delivery'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4CAF50),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              ),
-            ),
-          const SizedBox(width: 16),
-        ],
-      ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildStatsCards(readyOrdersAsync, inTransitOrdersAsync, deliveredOrdersAsync, pendingOrdersAsync, cancelledOrdersAsync),
-          _buildFiltersRow(),
-          Expanded(
-            child: _buildDeliveriesTable(readyOrdersAsync, inTransitOrdersAsync, deliveredOrdersAsync),
-          ),
-        ],
+      backgroundColor: AppColors.background,
+      body: AppPage(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildHeader(),
+            SizedBox(height: context.sectionGap),
+            _buildStatsCards(readyOrdersAsync, inTransitOrdersAsync, deliveredOrdersAsync, pendingOrdersAsync, cancelledOrdersAsync),
+            SizedBox(height: context.sectionGap),
+            _buildFiltersRow(),
+            const SizedBox(height: AppSpacing.lg),
+            _buildDeliveriesTable(readyOrdersAsync, inTransitOrdersAsync, deliveredOrdersAsync),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildBreadcrumb() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-      color: Colors.white,
-      child: Row(
-        children: [
-          Text(
-            'Dashboard',
-            style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-          ),
-          Text(' / ', style: TextStyle(color: Colors.grey[400])),
-          const Text(
-            'Deliveries',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-        ],
-      ),
+  Widget _buildHeader() {
+    return AppPageHeader(
+      title: 'Deliveries',
+      subtitle: 'Track orders from pickup to doorstep and collect payments.',
+      breadcrumbs: const ['Dashboard', 'Deliveries'],
+      actions: [
+        OutlinedButton.icon(
+          onPressed: () {},
+          icon: const Icon(Icons.calendar_today_outlined, size: 18),
+          label: Text(DateFormat('dd MMM yyyy').format(DateTime.now())),
+        ),
+        ElevatedButton.icon(
+          onPressed: () {},
+          icon: const Icon(Icons.add, size: 18),
+          label: const Text('Create Delivery'),
+        ),
+      ],
     );
   }
 
@@ -236,115 +204,92 @@ class _AdminDeliveryPageState extends ConsumerState<AdminDeliveryPage> {
     final pending = pendingOrders.value?.length ?? 0;
     final failedCancelled = cancelledOrders.value?.length ?? 0;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      color: Colors.white,
-      child: ResponsiveStatCardsRow(
-        cards: [
-          _buildStatCard(
-            'Total Deliveries',
-            totalDeliveries.toString(),
-            Icons.local_shipping_outlined,
-            const Color(0xFF2196F3),
-          ),
-          _buildStatCard(
-            'Ready for Pickup',
-            ready.toString(),
-            Icons.inventory_2_outlined,
-            const Color(0xFF4CAF50),
-          ),
-          _buildStatCard(
-            'In Transit',
-            inTransit.toString(),
-            Icons.flight_takeoff_outlined,
-            const Color(0xFF9C27B0),
-          ),
-          _buildStatCard(
-            'Delivered',
-            delivered.toString(),
-            Icons.check_circle_outline,
-            const Color(0xFF2196F3),
-          ),
-          _buildStatCard(
-            'Pending',
-            pending.toString(),
-            Icons.pending_outlined,
-            const Color(0xFFFFC107),
-          ),
-          _buildStatCard(
-            'Failed / Cancelled',
-            failedCancelled.toString(),
-            Icons.cancel_outlined,
-            const Color(0xFFF44336),
-          ),
-        ],
-      ),
+    return AppStatGrid(
+      minTileWidth: 170,
+      children: [
+        _buildStatCard(
+          'Total Deliveries',
+          totalDeliveries.toString(),
+          Icons.local_shipping_outlined,
+          AppColors.primary,
+        ),
+        _buildStatCard(
+          'Ready for Pickup',
+          ready.toString(),
+          Icons.inventory_2_outlined,
+          AppColors.info,
+        ),
+        _buildStatCard(
+          'In Transit',
+          inTransit.toString(),
+          Icons.route_outlined,
+          AppColors.purple,
+        ),
+        _buildStatCard(
+          'Delivered',
+          delivered.toString(),
+          Icons.check_circle_outline,
+          AppColors.success,
+        ),
+        _buildStatCard(
+          'Pending',
+          pending.toString(),
+          Icons.pending_outlined,
+          AppColors.warning,
+        ),
+        _buildStatCard(
+          'Failed / Cancelled',
+          failedCancelled.toString(),
+          Icons.cancel_outlined,
+          AppColors.error,
+        ),
+      ],
     );
   }
 
   Widget _buildStatCard(String title, String value, IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.2)),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 8),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: Colors.black87,
-            ),
-          ),
-          const Spacer(),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-        ],
-      ),
+    return AppStatCard(
+      label: title,
+      value: value,
+      icon: icon,
+      color: color,
     );
   }
 
-  Widget _buildFiltersRow() {
-    final searchField = TextField(
-      onChanged: (value) => setState(() => _searchQuery = value),
-      decoration: InputDecoration(
-        hintText: 'Search by Delivery ID, Order ID or Customer',
-        prefixIcon: const Icon(Icons.search, size: 18),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(6),
-          borderSide: BorderSide(color: Colors.grey[300]!),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(6),
-          borderSide: BorderSide(color: Colors.grey[300]!),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        filled: true,
-        fillColor: Colors.grey[50],
-        isDense: true,
+  /// Bordered box shared by the toolbar dropdowns so they line up with
+  /// [ScheduleNameFilter].
+  Widget _buildFilterBox({required Widget child, Color? borderColor, Color? color}) {
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.only(left: 12, right: 8),
+      decoration: BoxDecoration(
+        border: Border.all(color: borderColor ?? AppColors.borderStrong),
+        borderRadius: AppRadius.mdAll,
+        color: color ?? AppColors.surface,
       ),
+      child: Center(widthFactor: 1, child: child),
+    );
+  }
+
+  static const Widget _dropdownIcon = Padding(
+    padding: EdgeInsets.only(left: 4),
+    child: Icon(
+      Icons.keyboard_arrow_down_rounded,
+      size: 20,
+      color: AppColors.textTertiary,
+    ),
+  );
+
+  Widget _buildFiltersRow() {
+    final searchField = AppSearchField(
+      onChanged: (value) => setState(() => _searchQuery = value),
+      hintText: 'Search by Delivery ID, Order ID or Customer',
     );
 
+    const dropdownTextStyle = TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: AppColors.textPrimary);
+
     final filterControls = [
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey[300]!),
-          borderRadius: BorderRadius.circular(6),
-          color: Colors.grey[50],
-        ),
+      _buildFilterBox(
         child: Consumer(
           builder: (context, ref, child) {
             final hubsAsync = ref.watch(hubsStreamProvider);
@@ -355,8 +300,9 @@ class _AdminDeliveryPageState extends ConsumerState<AdminDeliveryPage> {
                 return DropdownButton<String>(
                   value: validValue,
                   underline: const SizedBox(),
+                  icon: _dropdownIcon,
                   isDense: true,
-                  style: const TextStyle(fontSize: 13),
+                  style: dropdownTextStyle,
                   items: hubNames.map((hub) {
                     return DropdownMenuItem(value: hub, child: Text(hub, style: const TextStyle(fontSize: 13)));
                   }).toList(),
@@ -366,8 +312,9 @@ class _AdminDeliveryPageState extends ConsumerState<AdminDeliveryPage> {
               loading: () => DropdownButton<String>(
                 value: 'All Hubs',
                 underline: const SizedBox(),
+                icon: _dropdownIcon,
                 isDense: true,
-                style: const TextStyle(fontSize: 13),
+                style: dropdownTextStyle,
                 items: const [
                   DropdownMenuItem(value: 'All Hubs', child: Text('Loading...', style: TextStyle(fontSize: 13))),
                 ],
@@ -376,8 +323,9 @@ class _AdminDeliveryPageState extends ConsumerState<AdminDeliveryPage> {
               error: (_, __) => DropdownButton<String>(
                 value: 'All Hubs',
                 underline: const SizedBox(),
+                icon: _dropdownIcon,
                 isDense: true,
-                style: const TextStyle(fontSize: 13),
+                style: dropdownTextStyle,
                 items: const [
                   DropdownMenuItem(value: 'All Hubs', child: Text('Error', style: TextStyle(fontSize: 13))),
                 ],
@@ -404,36 +352,26 @@ class _AdminDeliveryPageState extends ConsumerState<AdminDeliveryPage> {
           );
         },
       ),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey[300]!),
-          borderRadius: BorderRadius.circular(6),
-          color: Colors.grey[50],
-        ),
+      _buildFilterBox(
         child: DropdownButton<String>(
           value: _selectedStatus,
           underline: const SizedBox(),
+          icon: _dropdownIcon,
           isDense: true,
-          style: const TextStyle(fontSize: 13),
+          style: dropdownTextStyle,
           items: ['All Statuses', 'Ready for Pickup', 'In Transit', 'Delivered'].map((status) {
             return DropdownMenuItem(value: status, child: Text(status, style: const TextStyle(fontSize: 13)));
           }).toList(),
           onChanged: (value) => setState(() => _selectedStatus = value!),
         ),
       ),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey[300]!),
-          borderRadius: BorderRadius.circular(6),
-          color: Colors.grey[50],
-        ),
+      _buildFilterBox(
         child: DropdownButton<String>(
           value: _selectedDateFilter,
           underline: const SizedBox(),
+          icon: _dropdownIcon,
           isDense: true,
-          style: const TextStyle(fontSize: 13),
+          style: dropdownTextStyle,
           items: ['All Time', 'This Week', 'This Month', 'This Quarter', 'This Year', 'Custom'].map((filter) {
             return DropdownMenuItem(value: filter, child: Text(filter, style: const TextStyle(fontSize: 13)));
           }).toList(),
@@ -447,26 +385,22 @@ class _AdminDeliveryPageState extends ConsumerState<AdminDeliveryPage> {
         ),
       ),
       if (_selectedDateFilter == 'Custom' && _startDate != null && _endDate != null)
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFF4CAF50)),
-            borderRadius: BorderRadius.circular(6),
-            color: const Color(0xFF4CAF50).withOpacity(0.05),
-          ),
+        _buildFilterBox(
+          borderColor: AppColors.primary,
+          color: AppColors.primarySubtle,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.date_range, size: 16, color: Color(0xFF4CAF50)),
+              const Icon(Icons.date_range, size: 16, color: AppColors.primary),
               const SizedBox(width: 6),
               Text(
                 '${DateFormat('dd MMM').format(_startDate!)} - ${DateFormat('dd MMM yyyy').format(_endDate!)}',
-                style: const TextStyle(fontSize: 12, color: Color(0xFF4CAF50)),
+                style: const TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w600),
               ),
               const SizedBox(width: 6),
               InkWell(
                 onTap: () => _showDateRangePicker(),
-                child: const Icon(Icons.edit, size: 14, color: Color(0xFF4CAF50)),
+                child: const Icon(Icons.edit_outlined, size: 14, color: AppColors.primary),
               ),
             ],
           ),
@@ -475,55 +409,19 @@ class _AdminDeliveryPageState extends ConsumerState<AdminDeliveryPage> {
 
     final filterButton = OutlinedButton.icon(
       onPressed: () {},
-      icon: const Icon(Icons.filter_list, size: 16),
-      label: const Text('Filter', style: TextStyle(fontSize: 13)),
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        side: BorderSide(color: Colors.grey[300]!),
-        minimumSize: const Size(60, 32),
-      ),
+      icon: const Icon(Icons.filter_list, size: 18),
+      label: const Text('Filter'),
     );
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      color: Colors.white,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // Below this width the dropdowns (hub, schedule, status, date) +
-          // search field don't fit on one line without squeezing the search
-          // box or overflowing, so stack the search field above a wrapping
-          // row of filter controls instead.
-          final isNarrow = constraints.maxWidth < 1000;
-
-          if (!isNarrow) {
-            return Row(
-              children: [
-                Expanded(flex: 2, child: searchField),
-                const SizedBox(width: 12),
-                for (final control in filterControls) ...[
-                  control,
-                  const SizedBox(width: 12),
-                ],
-                const Spacer(),
-                filterButton,
-              ],
-            );
-          }
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              searchField,
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [...filterControls, filterButton],
-              ),
-            ],
-          );
-        },
-      ),
+    // Below ~1000px the dropdowns (hub, schedule, status, date) + search field
+    // don't fit on one line without squeezing the search box, so the toolbar
+    // stacks the search above a wrapping row of filter controls.
+    return AppToolbar(
+      breakpoint: 1000,
+      searchMaxWidth: 380,
+      search: searchField,
+      filters: filterControls,
+      trailing: [filterButton],
     );
   }
 
@@ -550,245 +448,284 @@ class _AdminDeliveryPageState extends ConsumerState<AdminDeliveryPage> {
                 final endIndex = (startIndex + _itemsPerPage).clamp(0, filteredOrders.length);
                 final paginatedOrders = filteredOrders.sublist(startIndex, endIndex);
 
-                return Container(
-                  margin: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: ResponsiveDataTable(
-                          minWidth: 900,
-                          header: _buildTableHeader(),
-                          body: ListView.builder(
-                            itemCount: paginatedOrders.length,
-                            itemBuilder: (context, index) {
-                              final order = paginatedOrders[index];
-                              return _buildTableRow(order, index);
-                            },
-                          ),
-                        ),
-                      ),
-                      _buildPaginationControls(filteredOrders.length, totalPages),
-                    ],
-                  ),
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppDataTable<OrderModel>(
+                      items: paginatedOrders,
+                      shrinkWrap: true,
+                      minTableWidth: 1080,
+                      cardBreakpoint: 760,
+                      rowHeight: 60,
+                      columns: _buildTableColumns(),
+                      mobileCardBuilder: (context, order) => _buildMobileCard(order),
+                    ),
+                    _buildPaginationControls(filteredOrders.length, totalPages),
+                  ],
                 );
               },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, stack) => const Center(
-                child: Text('Unable to load delivery orders. Please try again.'),
-              ),
+              loading: () => _buildLoadingState(),
+              error: (error, stack) => _buildErrorState(),
             );
           },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stack) => const Center(
-            child: Text('Unable to load delivery orders. Please try again.'),
-          ),
+          loading: () => _buildLoadingState(),
+          error: (error, stack) => _buildErrorState(),
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stack) => const Center(
-        child: Text('Unable to load delivery orders. Please try again.'),
+      loading: () => _buildLoadingState(),
+      error: (error, stack) => _buildErrorState(),
+    );
+  }
+
+  Widget _buildLoadingState() {
+    return const AppSurface(
+      child: SizedBox(height: 240, child: AppLoadingState()),
+    );
+  }
+
+  Widget _buildErrorState() {
+    return const AppSurface(
+      child: AppErrorState(
+        title: 'Unable to load delivery orders',
+        message: 'Please try again.',
       ),
     );
   }
 
-  Widget _buildTableHeader() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.grey[50],
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(8),
-          topRight: Radius.circular(8),
-        ),
+  // ---------------------------------------------------------------- row data
+
+  // Use stored deliveryId if available, otherwise generate on-the-fly
+  String _dlvIdOf(OrderModel order) => order.deliveryId ?? 'DLV${order.id.substring(0, 8).toUpperCase()}';
+
+  String _orderIdOf(OrderModel order) => 'ORD${order.id.substring(0, 8).toUpperCase()}';
+
+  String _scheduleInfoOf(OrderModel order) => order.scheduleName ?? order.scheduleId ?? 'N/A';
+
+  String _hubInfoOf(OrderModel order) => order.hubName ?? 'N/A';
+
+  String _deliveryInfoOf(OrderModel order) => order.deliveryDate != null
+      ? '${DateFormat('dd MMM').format(order.deliveryDate!)}${order.deliveryTimeSlot != null ? ', ${order.deliveryTimeSlot}' : ''}'
+      : 'N/A';
+
+  List<AppTableColumn<OrderModel>> _buildTableColumns() {
+    return [
+      AppTableColumn(
+        label: 'Dlv ID',
+        flex: 3,
+        cellBuilder: (context, order) => _buildCell(_dlvIdOf(order), color: AppColors.primary),
       ),
-      child: Row(
-        children: [
-          _buildHeaderCell('Dlv ID', flex: 1),
-          _buildHeaderCell('Order ID', flex: 1),
-          _buildHeaderCell('Customer', flex: 2),
-          _buildHeaderCell('Schedule', flex: 1),
-          _buildHeaderCell('HUB', flex: 1),
-          _buildHeaderCell('Delivery', flex: 1),
-          _buildHeaderCell('Status', flex: 1),
-          _buildHeaderCell('Actions', flex: 1),
-        ],
+      AppTableColumn(
+        label: 'Order ID',
+        flex: 3,
+        cellBuilder: (context, order) => _buildCell(_orderIdOf(order), color: AppColors.info),
       ),
+      AppTableColumn(
+        label: 'Customer',
+        flex: 4,
+        cellBuilder: (context, order) => _buildCell(order.customerName, emphasize: true),
+      ),
+      AppTableColumn(
+        label: 'Schedule',
+        flex: 3,
+        cellBuilder: (context, order) => _buildCell(_scheduleInfoOf(order)),
+      ),
+      AppTableColumn(
+        label: 'Hub',
+        flex: 2,
+        cellBuilder: (context, order) => _buildCell(_hubInfoOf(order)),
+      ),
+      AppTableColumn(
+        label: 'Delivery',
+        flex: 3,
+        cellBuilder: (context, order) => _buildCell(_deliveryInfoOf(order)),
+      ),
+      AppTableColumn(
+        label: 'Status',
+        flex: 3,
+        cellBuilder: (context, order) => _buildStatusCell(order),
+      ),
+      AppTableColumn(
+        label: 'Payment',
+        flex: 2,
+        cellBuilder: (context, order) => _buildPaymentCell(order),
+      ),
+      AppTableColumn(
+        label: 'Actions',
+        width: 236,
+        isActions: true,
+        alignment: Alignment.centerRight,
+        cellBuilder: (context, order) => _buildActionsCell(order),
+      ),
+    ];
+  }
+
+  Widget _buildCell(String text, {Color? color, bool emphasize = false}) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontSize: 13,
+        color: color ?? AppColors.textPrimary,
+        fontWeight: color != null || emphasize ? FontWeight.w600 : FontWeight.w400,
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
   }
 
-  Widget _buildHeaderCell(String title, {int flex = 1}) {
-    return Expanded(
-      flex: flex,
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: Colors.black87,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTableRow(OrderModel order, int index) {
-    // Use stored deliveryId if available, otherwise generate on-the-fly
-    final dlvId = order.deliveryId ?? 'DLV${order.id.substring(0, 8).toUpperCase()}';
-    final orderId = 'ORD${order.id.substring(0, 8).toUpperCase()}';
+  Widget _buildStatusCell(OrderModel order) {
     final isDelivered = order.status == OrderStatus.delivered;
-    final scheduleInfo = order.scheduleName ?? order.scheduleId ?? 'N/A';
-    final hubInfo = order.hubName ?? 'N/A';
-    final deliveryInfo = order.deliveryDate != null
-        ? '${DateFormat('dd MMM').format(order.deliveryDate!)}${order.deliveryTimeSlot != null ? ', ${order.deliveryTimeSlot}' : ''}'
-        : 'N/A';
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: Colors.grey[200]!),
-        ),
-      ),
-      child: Row(
-        children: [
-          _buildCell(dlvId, flex: 1, color: const Color(0xFF4CAF50)),
-          _buildCell(orderId, flex: 1, color: const Color(0xFF2196F3)),
-          _buildCell(order.customerName, flex: 2),
-          _buildCell(scheduleInfo, flex: 1),
-          _buildCell(hubInfo, flex: 1),
-          _buildCell(deliveryInfo, flex: 1),
-          _buildStatusCell(isDelivered ? 'Delivered' : 'In Transit', isDelivered, flex: 1),
-          _buildActionsCell(order, flex: 1),
-        ],
-      ),
+    return AppStatusBadge(
+      label: isDelivered ? 'Delivered' : 'In Transit',
+      tone: isDelivered ? AppTone.success : AppTone.purple,
     );
   }
 
-  Widget _buildCell(String text, {int flex = 1, Color? color}) {
-    return Expanded(
-      flex: flex,
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 12,
-          color: color ?? Colors.black87,
-          fontWeight: color != null ? FontWeight.w600 : FontWeight.normal,
-        ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-    );
+  Widget _buildPaymentCell(OrderModel order) {
+    final status = order.paymentStatus;
+    if (status == null || status.isEmpty) {
+      return const Text('—', style: TextStyle(color: AppColors.textMuted));
+    }
+    final normalized = status.toLowerCase();
+    final tone = switch (normalized) {
+      'completed' || 'paid' => AppTone.success,
+      'pending' => AppTone.warning,
+      'failed' => AppTone.error,
+      _ => AppTone.neutral,
+    };
+    final label = '${status[0].toUpperCase()}${status.substring(1)}';
+    return AppStatusBadge(label: label, tone: tone);
   }
 
-  Widget _buildDeliveryPartnerCell({int flex = 1}) {
-    return Expanded(
-      flex: flex,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Karthik R',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: Colors.black87,
-            ),
-          ),
-          Text(
-            'TN09 JU 1234',
-            style: TextStyle(
-              fontSize: 10,
-              color: Colors.grey[600],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatusCell(String status, bool isDelivered, {int flex = 1}) {
-    final color = isDelivered ? const Color(0xFF4CAF50) : const Color(0xFF9C27B0);
-    final bgColor = color.withOpacity(0.1);
-
-    return Expanded(
-      flex: flex,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Text(
-          status,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: color,
-          ),
-          textAlign: TextAlign.center,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildActionsCell(OrderModel order, {int flex = 1}) {
+  Widget _buildActionsCell(OrderModel order) {
     final isReady = order.status == OrderStatus.ready;
     final isInTransit = order.status == OrderStatus.in_transit;
     final isDelivered = order.status == OrderStatus.delivered;
-    
-    return Expanded(
-      flex: flex,
-      child: Row(
+
+    final compactButtonStyle = ElevatedButton.styleFrom(
+      minimumSize: const Size(0, 36),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+    );
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (isReady)
+          ElevatedButton.icon(
+            onPressed: () => _markAsInTransit(order),
+            style: compactButtonStyle,
+            icon: const Icon(Icons.local_shipping_outlined, size: 16),
+            label: const Text('Start Delivery'),
+          )
+        else if (isInTransit)
+          ElevatedButton.icon(
+            onPressed: () => _markAsDelivered(order),
+            style: compactButtonStyle,
+            icon: const Icon(Icons.check, size: 16),
+            label: const Text('Deliver'),
+          )
+        else if (isDelivered)
+          const Icon(Icons.check_circle, size: 20, color: AppColors.success),
+        const SizedBox(width: AppSpacing.xs),
+        IconButton(
+          icon: const Icon(Icons.visibility_outlined, size: 20),
+          color: AppColors.textSecondary,
+          onPressed: () => _showOrderDetails(order),
+          tooltip: 'View',
+        ),
+        IconButton(
+          icon: const Icon(Icons.more_vert, size: 20),
+          color: AppColors.textSecondary,
+          onPressed: () {},
+          tooltip: 'More',
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMobileCard(OrderModel order) {
+    final theme = Theme.of(context);
+
+    Widget infoLine(IconData icon, String label, String value) {
+      return Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.sm),
+        child: Row(
+          children: [
+            Icon(icon, size: 16, color: AppColors.textTertiary),
+            const SizedBox(width: AppSpacing.sm),
+            SizedBox(
+              width: 72,
+              child: Text(label, style: theme.textTheme.bodySmall),
+            ),
+            Expanded(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.textPrimary),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return AppSurface(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (isReady)
-            ElevatedButton(
-              onPressed: () => _markAsInTransit(order),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF9C27B0),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                minimumSize: const Size(60, 28),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      order.customerName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(fontSize: 15),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${_dlvIdOf(order)}  ·  ${_orderIdOf(order)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
               ),
-              child: const Text('Start Delivery', style: TextStyle(fontSize: 11)),
-            )
-          else if (isInTransit)
-            ElevatedButton(
-              onPressed: () => _markAsDelivered(order),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4CAF50),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                minimumSize: const Size(60, 28),
-              ),
-              child: const Text('Deliver', style: TextStyle(fontSize: 11)),
-            )
-          else if (isDelivered)
-            const Icon(Icons.check_circle, size: 18, color: Color(0xFF4CAF50)),
-          const SizedBox(width: 8),
-          IconButton(
-            icon: const Icon(Icons.visibility_outlined, size: 18, color: Color(0xFF4CAF50)),
-            onPressed: () => _showOrderDetails(order),
-            tooltip: 'View',
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
+              const SizedBox(width: AppSpacing.sm),
+              _buildStatusCell(order),
+            ],
           ),
-          const SizedBox(width: 8),
-          IconButton(
-            icon: const Icon(Icons.more_vert, size: 18),
-            onPressed: () {},
-            tooltip: 'More',
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
+          const SizedBox(height: AppSpacing.xs),
+          infoLine(Icons.event_note_outlined, 'Schedule', _scheduleInfoOf(order)),
+          infoLine(Icons.store_mall_directory_outlined, 'Hub', _hubInfoOf(order)),
+          infoLine(Icons.schedule_outlined, 'Delivery', _deliveryInfoOf(order)),
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: Row(
+              children: [
+                const Icon(Icons.payments_outlined, size: 16, color: AppColors.textTertiary),
+                const SizedBox(width: AppSpacing.sm),
+                SizedBox(
+                  width: 72,
+                  child: Text('Payment', style: theme.textTheme.bodySmall),
+                ),
+                Flexible(child: _buildPaymentCell(order)),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          const Divider(),
+          const SizedBox(height: AppSpacing.xs),
+          Align(
+            alignment: Alignment.centerRight,
+            child: _buildActionsCell(order),
           ),
         ],
       ),
@@ -804,13 +741,8 @@ class _AdminDeliveryPageState extends ConsumerState<AdminDeliveryPage> {
   }
 
   Widget _buildPaginationControls(int totalItems, int totalPages) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: Colors.grey[200]!),
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
       // Wrap instead of Row: identical when there's room for both pieces on
       // one line, but drops to a second line on very narrow screens instead
       // of overflowing.
@@ -822,7 +754,7 @@ class _AdminDeliveryPageState extends ConsumerState<AdminDeliveryPage> {
         children: [
           Text(
             'Showing ${(_currentPage - 1) * _itemsPerPage + 1}-${(_currentPage * _itemsPerPage).clamp(0, totalItems)} of $totalItems',
-            style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
           if (totalPages > 1)
             Row(
@@ -830,23 +762,21 @@ class _AdminDeliveryPageState extends ConsumerState<AdminDeliveryPage> {
               children: [
                 IconButton(
                   icon: const Icon(Icons.chevron_left, size: 20),
+                  tooltip: 'Previous page',
                   onPressed: _currentPage > 1
                       ? () => setState(() => _currentPage--)
                       : null,
-                  padding: const EdgeInsets.all(4),
-                  constraints: const BoxConstraints(),
                 ),
                 Text(
                   'Page $_currentPage of $totalPages',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                  style: Theme.of(context).textTheme.labelMedium,
                 ),
                 IconButton(
                   icon: const Icon(Icons.chevron_right, size: 20),
+                  tooltip: 'Next page',
                   onPressed: _currentPage < totalPages
                       ? () => setState(() => _currentPage++)
                       : null,
-                  padding: const EdgeInsets.all(4),
-                  constraints: const BoxConstraints(),
                 ),
               ],
             ),
@@ -901,7 +831,7 @@ class _AdminDeliveryPageState extends ConsumerState<AdminDeliveryPage> {
         );
         final start = DateTime(_startDate!.year, _startDate!.month, _startDate!.day);
         final end = DateTime(_endDate!.year, _endDate!.month, _endDate!.day, 23, 59, 59);
-        return dateOnly.isAfter(start.subtract(const Duration(days: 1))) && 
+        return dateOnly.isAfter(start.subtract(const Duration(days: 1))) &&
                dateOnly.isBefore(end.add(const Duration(days: 1)));
       }).toList();
     }
@@ -910,21 +840,11 @@ class _AdminDeliveryPageState extends ConsumerState<AdminDeliveryPage> {
   }
 
   Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.local_shipping_outlined, size: 100, color: Colors.grey[300]),
-          const SizedBox(height: 16),
-          Text(
-            'No deliveries found',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: Colors.grey[700],
-            ),
-          ),
-        ],
+    return const AppSurface(
+      child: AppEmptyState(
+        icon: Icons.local_shipping_outlined,
+        title: 'No deliveries found',
+        message: 'Try a different search, schedule, status or date range.',
       ),
     );
   }
@@ -1023,7 +943,7 @@ class _PaymentCollectionDialogState extends State<PaymentCollectionDialog> {
           .collection('settings')
           .doc('payment')
           .get();
-      
+
       if (doc.exists && mounted) {
         setState(() {
           _gpayId = doc.data()?['gpayId'];
@@ -1036,11 +956,10 @@ class _PaymentCollectionDialogState extends State<PaymentCollectionDialog> {
 
   Future<void> _confirmDelivery() async {
     setState(() => _isProcessing = true);
-    
+
     try {
       final orderRef = FirebaseFirestore.instance.collection('orders').doc(widget.order.id);
-      final collectedAmount = double.tryParse(_amountController.text) ?? widget.order.totalAmount;
-      
+
       final updateData = {
         'status': 'delivered',
         'deliveredAt': Timestamp.fromDate(DateTime.now()),
@@ -1063,9 +982,9 @@ class _PaymentCollectionDialogState extends State<PaymentCollectionDialog> {
         updateData['transactionVerifiedAt'] = Timestamp.fromDate(DateTime.now());
         updateData['transactionVerifiedBy'] = 'Admin'; // TODO: Use actual admin name
       }
-      
+
       await orderRef.update(updateData);
-      
+
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1092,31 +1011,16 @@ class _PaymentCollectionDialogState extends State<PaymentCollectionDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final screenSize = MediaQuery.of(context).size;
-    final isMobile = screenSize.width < 600;
-    final horizontalInset = isMobile ? 16.0 : 40.0;
-    // Desktop keeps the existing 500px-wide dialog; mobile uses almost the
-    // full viewport width with safe margins instead of the old fixed width.
-    final maxDialogWidth = isMobile
-        ? screenSize.width - horizontalInset * 2
-        : math.min(500.0, screenSize.width - horizontalInset * 2);
-    final maxDialogHeight = screenSize.height * 0.9;
+    final theme = Theme.of(context);
+    final sectionLabelStyle = theme.textTheme.titleSmall;
 
     final cancelButton = OutlinedButton(
       onPressed: () => Navigator.pop(context),
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-      ),
       child: const Text('Cancel'),
     );
 
     final confirmButton = ElevatedButton(
       onPressed: _isProcessing ? null : _confirmDelivery,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF4CAF50),
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 12),
-      ),
       child: _isProcessing
           ? const SizedBox(
               height: 20,
@@ -1129,223 +1033,144 @@ class _PaymentCollectionDialogState extends State<PaymentCollectionDialog> {
           : const Text('Confirm Delivery'),
     );
 
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: horizontalInset,
-        vertical: 24,
-      ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: maxDialogWidth,
-          maxHeight: maxDialogHeight,
-        ),
-        child: Padding(
-          padding: EdgeInsets.all(isMobile ? 16 : 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.payments_outlined, color: Color(0xFF4CAF50)),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text(
-                      'Collect Payment',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+    // AppDialog is a centred 500px dialog on wider screens and a full-screen
+    // dialog (actions pinned at the bottom) on phones.
+    return AppDialog(
+      title: 'Collect Payment',
+      icon: Icons.payments_outlined,
+      maxWidth: 500,
+      actions: [cancelButton, confirmButton],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceMuted,
+              borderRadius: AppRadius.mdAll,
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildDetailRow(
+                  'Order ID',
+                  'ORD${widget.order.id.substring(0, 8).toUpperCase()}',
+                ),
+                const SizedBox(height: 8),
+                _buildDetailRow('Customer', widget.order.customerName),
+                const SizedBox(height: 8),
+                _buildDetailRow(
+                  'Total Amount',
+                  '₹${widget.order.totalAmount.toStringAsFixed(2)}',
+                  valueStyle: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          Text('Payment Method:', style: sectionLabelStyle),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Expanded(
+                child: RadioListTile<String>(
+                  title: const Text('Cash', style: TextStyle(fontSize: 14)),
+                  value: 'cash',
+                  groupValue: _selectedPaymentMethod,
+                  onChanged: (value) => setState(() => _selectedPaymentMethod = value!),
+                  contentPadding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+              Expanded(
+                child: RadioListTile<String>(
+                  title: const Text('GPay', style: TextStyle(fontSize: 14)),
+                  value: 'gpay',
+                  groupValue: _selectedPaymentMethod,
+                  onChanged: (value) => setState(() => _selectedPaymentMethod = value!),
+                  contentPadding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          if (_selectedPaymentMethod == 'gpay') ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceMuted,
+                borderRadius: AppRadius.mdAll,
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                children: [
+                  const Icon(Icons.qr_code_scanner, size: 64, color: AppColors.textMuted),
+                  const SizedBox(height: 8),
+                  Text('GPay Payment', style: sectionLabelStyle),
+                  const SizedBox(height: 4),
+                  if (_gpayId != null) ...[
+                    Text(
+                      'Pay to: $_gpayId',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 14, color: AppColors.primary),
+                    ),
+                    const SizedBox(height: 4),
+                  ],
+                  Text(
+                    'Amount: ₹${widget.order.totalAmount.toStringAsFixed(2)}',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.primary),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.grey[50],
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildDetailRow(
-                              'Order ID',
-                              'ORD${widget.order.id.substring(0, 8).toUpperCase()}',
-                            ),
-                            const SizedBox(height: 8),
-                            _buildDetailRow('Customer', widget.order.customerName),
-                            const SizedBox(height: 8),
-                            _buildDetailRow(
-                              'Total Amount',
-                              '₹${widget.order.totalAmount.toStringAsFixed(2)}',
-                              valueStyle: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF4CAF50),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Payment Method:',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: RadioListTile<String>(
-                              title: const Text('Cash', style: TextStyle(fontSize: 14)),
-                              value: 'cash',
-                              groupValue: _selectedPaymentMethod,
-                              onChanged: (value) => setState(() => _selectedPaymentMethod = value!),
-                              contentPadding: EdgeInsets.zero,
-                              visualDensity: VisualDensity.compact,
-                            ),
-                          ),
-                          Expanded(
-                            child: RadioListTile<String>(
-                              title: const Text('GPay', style: TextStyle(fontSize: 14)),
-                              value: 'gpay',
-                              groupValue: _selectedPaymentMethod,
-                              onChanged: (value) => setState(() => _selectedPaymentMethod = value!),
-                              contentPadding: EdgeInsets.zero,
-                              visualDensity: VisualDensity.compact,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      if (_selectedPaymentMethod == 'gpay') ...[
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Colors.grey[50],
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.grey[300]!),
-                          ),
-                          child: Column(
-                            children: [
-                              const Icon(Icons.qr_code_scanner, size: 80, color: Colors.grey),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'GPay Payment',
-                                style: TextStyle(fontWeight: FontWeight.w600),
-                              ),
-                              const SizedBox(height: 4),
-                              if (_gpayId != null) ...[
-                                Text(
-                                  'Pay to: $_gpayId',
-                                  style: const TextStyle(fontSize: 14, color: Color(0xFF4CAF50)),
-                                ),
-                                const SizedBox(height: 4),
-                              ],
-                              Text(
-                                'Amount: ₹${widget.order.totalAmount.toStringAsFixed(2)}',
-                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF4CAF50)),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Transaction Details',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _transactionIdController,
-                          decoration: InputDecoration(
-                            labelText: 'Transaction ID (Optional)',
-                            hintText: 'e.g., TXN123456789',
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _transactionReferenceController,
-                          decoration: InputDecoration(
-                            labelText: 'Reference Number (Optional)',
-                            hintText: 'e.g., UPI Ref No',
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: () {
-                            // TODO: Implement screenshot upload
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Screenshot upload coming soon')),
-                            );
-                          },
-                          icon: const Icon(Icons.upload, size: 18),
-                          label: const Text('Upload Payment Screenshot'),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Enter collected amount:',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _amountController,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(
-                          prefixText: '₹',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text('Transaction Details', style: sectionLabelStyle),
+            const SizedBox(height: AppSpacing.sm),
+            TextField(
+              controller: _transactionIdController,
+              decoration: const InputDecoration(
+                labelText: 'Transaction ID (Optional)',
+                hintText: 'e.g., TXN123456789',
               ),
-              const SizedBox(height: 24),
-              if (isMobile)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    cancelButton,
-                    const SizedBox(height: 12),
-                    confirmButton,
-                  ],
-                )
-              else
-                Row(
-                  children: [
-                    Expanded(child: cancelButton),
-                    const SizedBox(width: 12),
-                    Expanded(child: confirmButton),
-                  ],
-                ),
-            ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _transactionReferenceController,
+              decoration: const InputDecoration(
+                labelText: 'Reference Number (Optional)',
+                hintText: 'e.g., UPI Ref No',
+              ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () {
+                // TODO: Implement screenshot upload
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Screenshot upload coming soon')),
+                );
+              },
+              icon: const Icon(Icons.upload_outlined, size: 18),
+              label: const Text('Upload Payment Screenshot'),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.lg),
+          Text('Enter collected amount:', style: sectionLabelStyle),
+          const SizedBox(height: AppSpacing.sm),
+          TextField(
+            controller: _amountController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              prefixText: '₹',
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -1353,15 +1178,18 @@ class _PaymentCollectionDialogState extends State<PaymentCollectionDialog> {
   Widget _buildDetailRow(String label, String value, {TextStyle? valueStyle}) {
     return Row(
       children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-        const Spacer(),
-        Flexible(
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
           child: Text(
             value,
             textAlign: TextAlign.right,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: valueStyle,
+            style: valueStyle ?? Theme.of(context).textTheme.titleSmall,
           ),
         ),
       ],

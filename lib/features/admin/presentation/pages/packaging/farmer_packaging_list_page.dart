@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/features/customer/models/order_model.dart';
 import 'dart:html' as html;
 
@@ -500,109 +501,183 @@ class _FarmerPackagingListPageState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        title: const Text('Farmer Packaging List'),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.download),
-            tooltip: 'Export to CSV',
+      backgroundColor: AppColors.background,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final padding = width < 600 ? 16.0 : (width < 1200 ? 24.0 : 32.0);
+
+          // Header and filters scroll together with the farmer list, so
+          // phones get the whole height for the list.
+          return _buildFarmerPackagingList(
+            padding: EdgeInsets.all(padding),
+            header: Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildPageHeader(),
+                  const SizedBox(height: AppSpacing.xl),
+                  _buildFiltersRow(),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// Keeps content readable on very wide monitors.
+  Widget _constrained(Widget child) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: ResponsiveBreakpoints.contentMaxWidth,
+        ),
+        child: child,
+      ),
+    );
+  }
+
+  Widget _buildPageHeader() {
+    return AppPageHeader(
+      title: 'Farmer Packaging List',
+      subtitle:
+          'Confirmed orders totalled per farmer, by delivery date and schedule.',
+      breadcrumbs: const ['Dashboard', 'Packaging', 'Farmer Packaging List'],
+      actions: [
+        OutlinedButton.icon(
+          onPressed: () => setState(() {}),
+          icon: const Icon(Icons.refresh, size: 18),
+          label: const Text('Refresh'),
+        ),
+        Tooltip(
+          message: 'Export to CSV',
+          child: ElevatedButton.icon(
             onPressed: _exportToCSV,
+            icon: const Icon(Icons.download_outlined, size: 18),
+            label: const Text('Export CSV'),
           ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => setState(() {}),
-          ),
-        ],
-      ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildFiltersRow(),
-          Expanded(
-            child: _buildFarmerPackagingList(),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   Widget _buildFiltersRow() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      color: Colors.white,
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey[300]!),
-                borderRadius: BorderRadius.circular(6),
-                color: Colors.grey[50],
+    return Wrap(
+      spacing: AppSpacing.md,
+      runSpacing: AppSpacing.sm,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Container(
+          width: 240,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.borderStrong),
+            borderRadius: AppRadius.mdAll,
+            color: AppColors.surface,
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.calendar_month_outlined,
+                size: 18,
+                color: AppColors.textTertiary,
               ),
-              child: DropdownButton<String>(
-                value: _selectedDateFilter,
-                underline: const SizedBox(),
-                isDense: true,
-                isExpanded: true,
-                style: const TextStyle(fontSize: 13),
-                items: [
-                  'This Week',
-                  'This Month',
-                  'This Quarter',
-                  'Fiscal Year',
-                  'Calendar Year',
-                  'Custom'
-                ].map((filter) {
-                  return DropdownMenuItem(
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: DropdownButton<String>(
+                  value: _selectedDateFilter,
+                  underline: const SizedBox(),
+                  isDense: true,
+                  isExpanded: true,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: AppColors.textPrimary,
+                  ),
+                  items: [
+                    'This Week',
+                    'This Month',
+                    'This Quarter',
+                    'Fiscal Year',
+                    'Calendar Year',
+                    'Custom',
+                  ].map((filter) {
+                    return DropdownMenuItem(
                       value: filter,
-                      child:
-                          Text(filter, style: const TextStyle(fontSize: 13)));
-                }).toList(),
-                onChanged: (value) {
-                  if (value == 'Custom') {
-                    _showDateRangePicker();
-                  } else {
-                    _applyDateFilter(value!);
-                  }
-                },
+                      child: Text(
+                        filter,
+                        style: const TextStyle(fontSize: 13.5),
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    if (value == 'Custom') {
+                      _showDateRangePicker();
+                    } else {
+                      _applyDateFilter(value!);
+                    }
+                  },
+                ),
               ),
+            ],
+          ),
+        ),
+        if (_selectedDateFilter == 'Custom' &&
+            _startDate != null &&
+            _endDate != null)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.35),
+              ),
+              borderRadius: AppRadius.mdAll,
+              color: AppColors.primarySubtle,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.date_range_outlined,
+                  size: 16,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    '${DateFormat('MMM dd, yyyy').format(_startDate!)} - ${DateFormat('MMM dd, yyyy').format(_endDate!)}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: 12),
-          if (_selectedDateFilter == 'Custom' &&
-              _startDate != null &&
-              _endDate != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                border: Border.all(color: const Color(0xFF4CAF50)),
-                borderRadius: BorderRadius.circular(6),
-                color: const Color(0xFF4CAF50).withOpacity(0.05),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.date_range,
-                      size: 16, color: Color(0xFF4CAF50)),
-                  const SizedBox(width: 6),
-                  Text(
-                    '${DateFormat('MMM dd, yyyy').format(_startDate!)} - ${DateFormat('MMM dd, yyyy').format(_endDate!)}',
-                    style:
-                        const TextStyle(fontSize: 12, color: Color(0xFF4CAF50)),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
+      ],
     );
   }
 
-  Widget _buildFarmerPackagingList() {
+  Widget _buildFarmerPackagingList({
+    required EdgeInsets padding,
+    required Widget header,
+  }) {
+    // Every state renders the same scrolling list with the header first, so
+    // the filters stay in place while data loads. Items are built lazily.
+    Widget page(int count, Widget Function(int index) itemBuilder) {
+      return ListView.builder(
+        padding: padding,
+        itemCount: count + 1,
+        itemBuilder: (context, index) =>
+            _constrained(index == 0 ? header : itemBuilder(index - 1)),
+      );
+    }
+
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('orders')
@@ -611,15 +686,23 @@ class _FarmerPackagingListPageState
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return page(
+            1,
+            (_) => const AppSurface(child: AppLoadingState()),
+          );
         }
 
         if (snapshot.hasError) {
-          return Center(child: Text('Error: ${snapshot.error}'));
+          return page(
+            1,
+            (_) => AppSurface(
+              child: AppErrorState(message: 'Error: ${snapshot.error}'),
+            ),
+          );
         }
 
         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return _buildEmptyState();
+          return page(1, (_) => _buildEmptyState());
         }
 
         final orders = snapshot.data!.docs
@@ -632,13 +715,13 @@ class _FarmerPackagingListPageState
           final start =
               DateTime(_startDate!.year, _startDate!.month, _startDate!.day);
           final end = DateTime(
-              _endDate!.year, _endDate!.month, _endDate!.day, 23, 59, 59);
+              _endDate!.year, _endDate!.month, _endDate!.day, 23, 59, 59,);
           return dateOnly.isAfter(start.subtract(const Duration(days: 1))) &&
               dateOnly.isBefore(end.add(const Duration(days: 1)));
         }).toList();
 
         if (orders.isEmpty) {
-          return _buildEmptyState();
+          return page(1, (_) => _buildEmptyState());
         }
 
         // Group orders by farmer and schedule
@@ -672,10 +755,9 @@ class _FarmerPackagingListPageState
           }
         }
 
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: farmerScheduleMap.length,
-          itemBuilder: (context, index) {
+        return page(
+          farmerScheduleMap.length,
+          (index) {
             final farmerId = farmerScheduleMap.keys.elementAt(index);
             final scheduleMap = farmerScheduleMap[farmerId]!;
 
@@ -810,425 +892,440 @@ class _FarmerPackagingListPageState
               deliveryDateProductQuantities[dateKey]!.length;
         }
 
-        return Card(
-          margin: const EdgeInsets.only(bottom: 16),
-          elevation: 2,
-          child: ExpansionTile(
-            title: Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: Colors.green[100],
-                  child: Icon(Icons.agriculture,
-                      color: Colors.green[700], size: 20),
+        final theme = Theme.of(context);
+        final sectionTitleStyle = theme.textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
+        );
+
+        // Delivery Date Summaries
+        final Widget? deliverySummary = deliveryDateSchedules.isEmpty
+            ? null
+            : Container(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  color: AppColors.primarySubtle,
+                  borderRadius: AppRadius.lgAll,
+                  border: Border.all(color: AppColors.primarySoft),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        farmerName,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.summarize_outlined,
+                          size: 18,
+                          color: AppColors.primary,
                         ),
-                      ),
-                      if (farmerLocation.isNotEmpty)
-                        Text(
-                          farmerLocation,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey[600],
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            'Delivery Date Summary',
+                            style: sectionTitleStyle,
                           ),
                         ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.green[50],
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '${scheduleMap.length} Schedules',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.green[700],
-                      fontWeight: FontWeight.w500,
+                      ],
                     ),
+                    const SizedBox(height: AppSpacing.md),
+                    ...deliveryDateSchedules.keys.map((dateKey) {
+                      final parts = dateKey.split('-');
+                      final date = DateTime(int.parse(parts[0]),
+                          int.parse(parts[1]), int.parse(parts[2]),);
+                      final schedules = deliveryDateSchedules[dateKey] ?? [];
+                      final totalOrders = deliveryDateTotalOrders[dateKey] ?? 0;
+                      final totalItems = deliveryDateTotalItems[dateKey] ?? 0;
+                      final products =
+                          deliveryDateProductQuantities[dateKey] ?? {};
+                      final productUnits =
+                          deliveryDateProductUnits[dateKey] ?? {};
+                      final productNames =
+                          deliveryDateProductNames[dateKey] ?? {};
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: AppRadius.mdAll,
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: AppSpacing.sm,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.calendar_today_outlined,
+                                      size: 14,
+                                      color: AppColors.primary,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      DateFormat('MMM dd, yyyy').format(date),
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                AppStatusBadge(
+                                  label: '$totalOrders Orders',
+                                  tone: AppTone.accent,
+                                  dot: false,
+                                ),
+                                AppStatusBadge(
+                                  label: '$totalItems Items',
+                                  tone: AppTone.info,
+                                  dot: false,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Schedules: ${schedules.join(', ')}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textTertiary,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            const Divider(height: 1),
+                            const SizedBox(height: 10),
+                            const Text(
+                              'Total Products:',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.3,
+                                color: AppColors.textTertiary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            ...products.entries.map((entry) {
+                              final productName =
+                                  productNames[entry.key] ?? 'Unknown';
+                              final unit = productUnits[entry.key] ?? '';
+                              return Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 3),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        productName,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.md),
+                                    Text(
+                                      _formatQuantity(entry.value, unit),
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              );
+
+        final scheduleDetails = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Schedule Details', style: sectionTitleStyle),
+            const SizedBox(height: AppSpacing.md),
+            ...scheduleMap.keys.map((scheduleKey) {
+              final scheduleLabel = scheduleLabels[
+                      scheduleMap.keys.toList().indexOf(scheduleKey)] ??
+                  'Unknown Schedule';
+              final deliveryDate = scheduleDeliveryDates[scheduleKey];
+              final orderCount = scheduleOrderCounts[scheduleKey] ?? 0;
+              final itemCount = scheduleItemCounts[scheduleKey] ?? 0;
+              final productQuantities =
+                  scheduleProductQuantities[scheduleKey] ?? {};
+              final productUnits = scheduleProductUnits[scheduleKey] ?? {};
+              final productNames = scheduleProductNames[scheduleKey] ?? {};
+              final productCategories =
+                  scheduleProductCategories[scheduleKey] ?? {};
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: AppRadius.mdAll,
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: AppColors.infoSoft,
+                            borderRadius: AppRadius.smAll,
+                          ),
+                          child: const Icon(
+                            Icons.schedule,
+                            size: 16,
+                            color: AppColors.info,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                scheduleLabel,
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              if (deliveryDate != null)
+                                Text(
+                                  'Delivery: ${DateFormat('MMM dd, yyyy').format(deliveryDate)}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textTertiary,
+                                  ),
+                                ),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  AppStatusBadge(
+                                    label: '$orderCount Orders',
+                                    tone: AppTone.accent,
+                                    dot: false,
+                                  ),
+                                  AppStatusBadge(
+                                    label: '$itemCount Items',
+                                    tone: AppTone.info,
+                                    dot: false,
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (productQuantities.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      const Divider(height: 1),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Products for this schedule',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      ...productQuantities.entries.map((entry) {
+                        final unit = productUnits[entry.key] ?? '';
+                        final productName =
+                            productNames[entry.key] ?? 'Unknown Product';
+                        final productCategory =
+                            productCategories[entry.key] ?? '';
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      productName,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    if (productCategory.isNotEmpty)
+                                      Text(
+                                        productCategory,
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: AppColors.textTertiary,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.md),
+                              Text(
+                                _formatQuantity(entry.value, unit),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  ],
+                ),
+              );
+            }),
+          ],
+        );
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: AppRadius.lgAll,
+            border: Border.all(color: AppColors.border),
+            boxShadow: AppShadows.sm,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Material(
+            color: AppColors.surface,
+            child: ExpansionTile(
+              shape: const Border(),
+              collapsedShape: const Border(),
+              tilePadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.xs,
+              ),
+              childrenPadding: EdgeInsets.zero,
+              title: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppColors.primarySoft,
+                      borderRadius: AppRadius.mdAll,
+                    ),
+                    child: const Icon(
+                      Icons.agriculture_outlined,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          farmerName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        if (farmerLocation.isNotEmpty)
+                          Text(
+                            farmerLocation,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.textTertiary,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    AppStatusBadge(
+                      label: '${scheduleMap.length} Schedules',
+                      tone: AppTone.primary,
+                      dot: false,
+                    ),
+                    ...scheduleLabels.take(3).map((scheduleLabel) {
+                      return AppStatusBadge(
+                        label: scheduleLabel,
+                        tone: AppTone.info,
+                        icon: Icons.event_note_outlined,
+                      );
+                    }),
+                  ],
+                ),
+              ),
+              children: [
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      // Wide: summary and per-schedule details side by side.
+                      if (deliverySummary != null &&
+                          constraints.maxWidth >= 960) {
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: deliverySummary),
+                            const SizedBox(width: AppSpacing.xl),
+                            Expanded(child: scheduleDetails),
+                          ],
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (deliverySummary != null) ...[
+                            deliverySummary,
+                            const SizedBox(height: AppSpacing.xl),
+                          ],
+                          scheduleDetails,
+                        ],
+                      );
+                    },
                   ),
                 ),
               ],
             ),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: scheduleLabels.take(3).map((scheduleLabel) {
-                  return Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.blue[50],
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      scheduleLabel,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.blue[700],
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Delivery Date Summaries
-                    if (deliveryDateSchedules.isNotEmpty) ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.green[50],
-                          borderRadius: BorderRadius.circular(8),
-                          border:
-                              Border.all(color: Colors.green[300]!, width: 2),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(Icons.summarize,
-                                    size: 18, color: Colors.green[700]),
-                                const SizedBox(width: 8),
-                                const Text(
-                                  'Delivery Date Summary',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            ...deliveryDateSchedules.keys.map((dateKey) {
-                              final parts = dateKey.split('-');
-                              final date = DateTime(int.parse(parts[0]),
-                                  int.parse(parts[1]), int.parse(parts[2]));
-                              final schedules =
-                                  deliveryDateSchedules[dateKey] ?? [];
-                              final totalOrders =
-                                  deliveryDateTotalOrders[dateKey] ?? 0;
-                              final totalItems =
-                                  deliveryDateTotalItems[dateKey] ?? 0;
-                              final products =
-                                  deliveryDateProductQuantities[dateKey] ?? {};
-                              final productUnits =
-                                  deliveryDateProductUnits[dateKey] ?? {};
-                              final productNames =
-                                  deliveryDateProductNames[dateKey] ?? {};
-
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: 12),
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: Colors.green[200]!),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(Icons.calendar_today,
-                                            size: 14, color: Colors.green[700]),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          DateFormat('MMM dd, yyyy')
-                                              .format(date),
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: Colors.green[800],
-                                          ),
-                                        ),
-                                        const Spacer(),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: Colors.orange[100],
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                          ),
-                                          child: Text(
-                                            '$totalOrders Orders',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              color: Colors.orange[700],
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: Colors.blue[100],
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                          ),
-                                          child: Text(
-                                            '$totalItems Items',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              color: Colors.blue[700],
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      'Schedules: ${schedules.join(', ')}',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.grey[700],
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    const Divider(height: 1),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      'Total Products:',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.grey[800],
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    ...products.entries.map((entry) {
-                                      final productName =
-                                          productNames[entry.key] ?? 'Unknown';
-                                      final unit =
-                                          productUnits[entry.key] ?? '';
-                                      return Padding(
-                                        padding:
-                                            const EdgeInsets.only(bottom: 3),
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                productName,
-                                                style: const TextStyle(
-                                                    fontSize: 11),
-                                              ),
-                                            ),
-                                            Text(
-                                              _formatQuantity(
-                                                  entry.value, unit),
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                                color: Colors.green[700],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    }).toList(),
-                                  ],
-                                ),
-                              );
-                            }).toList(),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Divider(),
-                      const SizedBox(height: 16),
-                    ],
-                    const Text(
-                      'Schedule Details',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ...scheduleMap.keys.map((scheduleKey) {
-                      final scheduleLabel = scheduleLabels[
-                              scheduleMap.keys.toList().indexOf(scheduleKey)] ??
-                          'Unknown Schedule';
-                      final deliveryDate = scheduleDeliveryDates[scheduleKey];
-                      final orderCount = scheduleOrderCounts[scheduleKey] ?? 0;
-                      final itemCount = scheduleItemCounts[scheduleKey] ?? 0;
-                      final productQuantities =
-                          scheduleProductQuantities[scheduleKey] ?? {};
-                      final productUnits =
-                          scheduleProductUnits[scheduleKey] ?? {};
-                      final productNames =
-                          scheduleProductNames[scheduleKey] ?? {};
-                      final productCategories =
-                          scheduleProductCategories[scheduleKey] ?? {};
-
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 16),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.blue[50],
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.blue[200]!),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(Icons.schedule,
-                                    size: 16, color: Colors.blue[700]),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        scheduleLabel,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.blue[700],
-                                        ),
-                                      ),
-                                      if (deliveryDate != null)
-                                        Text(
-                                          'Delivery: ${DateFormat('MMM dd, yyyy').format(deliveryDate)}',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            color: Colors.grey[600],
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.orange[100],
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    '$orderCount Orders',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.orange[700],
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.blue[100],
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    '$itemCount Items',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.blue[700],
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (productQuantities.isNotEmpty) ...[
-                              const SizedBox(height: 12),
-                              const Divider(),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'Products for this schedule',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              ...productQuantities.entries.map((entry) {
-                                final unit = productUnits[entry.key] ?? '';
-                                final productName = productNames[entry.key] ??
-                                    'Unknown Product';
-                                final productCategory =
-                                    productCategories[entry.key] ?? '';
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              productName,
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                            ),
-                                            if (productCategory.isNotEmpty)
-                                              Text(
-                                                productCategory,
-                                                style: TextStyle(
-                                                  fontSize: 10,
-                                                  color: Colors.grey[600],
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                      ),
-                                      Text(
-                                        _formatQuantity(entry.value, unit),
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              }).toList(),
-                            ],
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  ],
-                ),
-              ),
-            ],
           ),
         );
       },
@@ -1236,32 +1333,11 @@ class _FarmerPackagingListPageState
   }
 
   Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.inventory_2_outlined,
-            size: 64,
-            color: Colors.grey[300],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No packaging data found',
-            style: TextStyle(
-              fontSize: 16,
-              color: Colors.grey[600],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Try adjusting the date filter',
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey[400],
-            ),
-          ),
-        ],
+    return const AppSurface(
+      child: AppEmptyState(
+        icon: Icons.inventory_2_outlined,
+        title: 'No packaging data found',
+        message: 'Try adjusting the date filter',
       ),
     );
   }

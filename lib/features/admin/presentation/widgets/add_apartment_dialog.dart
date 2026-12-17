@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/features/admin/models/apartment_model.dart';
-import 'package:f2c/features/admin/models/hub_model.dart';
 import 'package:f2c/features/admin/providers/apartment_providers.dart';
 import 'package:f2c/features/admin/providers/hub_providers.dart';
 import 'package:f2c/features/authentication/providers/auth_providers.dart';
@@ -115,224 +115,188 @@ class _AddApartmentDialogState extends ConsumerState<AddApartmentDialog> {
   Widget build(BuildContext context) {
     final hubsAsync = ref.watch(hubsStreamProvider);
 
-    return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Container(
-        width: 600,
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Add New Apartment',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
+    return AppDialog(
+      title: 'Add New Apartment',
+      subtitle: 'Register an apartment and its delivery slot',
+      icon: Icons.apartment_outlined,
+      maxWidth: 640,
+      actions: [
+        OutlinedButton(
+          onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton.icon(
+          onPressed: _isLoading ? null : _handleSubmit,
+          icon: _isLoading
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(context).pop(),
+                )
+              : const Icon(Icons.check, size: 18),
+          label: Text(_isLoading ? 'Creating...' : 'Create Apartment'),
+        ),
+      ],
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const AppFormSectionLabel('Apartment details'),
+            AppFormGrid(
+              children: [
+                TextFormField(
+                  controller: _nameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Apartment Name *',
+                    hintText: 'Enter apartment name',
+                    prefixIcon: Icon(Icons.apartment_outlined),
                   ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              TextFormField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Apartment Name *',
-                  hintText: 'Enter apartment name',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.apartment),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Apartment name is required';
+                    }
+                    return null;
+                  },
                 ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Apartment name is required';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              hubsAsync.when(
-                data: (hubs) {
-                  final activeHubs = hubs.where((h) => !h.isDeleted).toList();
-                  return DropdownButtonFormField<String>(
-                    value: _selectedHubId,
-                    decoration: const InputDecoration(
-                      labelText: 'HUB *',
-                      hintText: 'Select HUB',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.hub),
-                    ),
-                    items: activeHubs.map((hub) {
-                      return DropdownMenuItem<String>(
-                        value: hub.id,
-                        child: Text(hub.name),
-                      );
-                    }).toList(),
-                    onChanged: (value) {
-                      if (value != null) {
-                        final hub = activeHubs.firstWhere((h) => h.id == value);
-                        setState(() {
-                          _selectedHubId = value;
-                          _selectedHubName = hub.name;
-                        });
-                      }
-                    },
-                    validator: (value) {
-                      if (value == null) {
-                        return 'HUB is required';
-                      }
-                      return null;
-                    },
-                  );
-                },
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, stack) => Text('Error loading HUBs: $error'),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _locationController,
-                decoration: const InputDecoration(
-                  labelText: 'Location *',
-                  hintText: 'Enter location',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.location_on_outlined),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Location is required';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      value: _deliveryDay,
+                hubsAsync.when(
+                  data: (hubs) {
+                    final activeHubs = hubs.where((h) => !h.isDeleted).toList();
+                    return DropdownButtonFormField<String>(
+                      value: _selectedHubId,
+                      isExpanded: true,
                       decoration: const InputDecoration(
-                        labelText: 'Delivery Day *',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.calendar_today),
+                        labelText: 'HUB *',
+                        hintText: 'Select HUB',
+                        prefixIcon: Icon(Icons.hub_outlined),
                       ),
-                      items: _deliveryDays.map((day) {
+                      items: activeHubs.map((hub) {
                         return DropdownMenuItem<String>(
-                          value: day,
-                          child: Text(day),
+                          value: hub.id,
+                          child: Text(hub.name, overflow: TextOverflow.ellipsis),
                         );
                       }).toList(),
                       onChanged: (value) {
                         if (value != null) {
-                          setState(() => _deliveryDay = value);
+                          final hub = activeHubs.firstWhere((h) => h.id == value);
+                          setState(() {
+                            _selectedHubId = value;
+                            _selectedHubName = hub.name;
+                          });
                         }
                       },
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _deliveryTimeController,
-                      decoration: const InputDecoration(
-                        labelText: 'Delivery Time *',
-                        hintText: 'e.g., 08:00 AM',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.access_time),
-                      ),
                       validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Delivery time is required';
+                        if (value == null) {
+                          return 'HUB is required';
                         }
                         return null;
                       },
-                    ),
+                    );
+                  },
+                  loading: () => const Center(child: CircularProgressIndicator()),
+                  error: (error, stack) => Text(
+                    'Error loading HUBs: $error',
+                    style: const TextStyle(color: AppColors.error),
                   ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _pickupPointController,
-                decoration: const InputDecoration(
-                  labelText: 'Pickup Point *',
-                  hintText: 'Enter pickup point',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.place),
                 ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Pickup point is required';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<bool>(
-                value: _isActive,
-                decoration: const InputDecoration(
-                  labelText: 'Status *',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.toggle_on_outlined),
-                ),
-                items: const [
-                  DropdownMenuItem(
-                    value: true,
-                    child: Text('Active'),
-                  ),
-                  DropdownMenuItem(
-                    value: false,
-                    child: Text('Inactive'),
-                  ),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() => _isActive = value);
-                  }
-                },
-              ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
-                  ),
-                  const SizedBox(width: 16),
-                  ElevatedButton.icon(
-                    onPressed: _isLoading ? null : _handleSubmit,
-                    icon: _isLoading
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                            ),
-                          )
-                        : const Icon(Icons.check),
-                    label: Text(_isLoading ? 'Creating...' : 'Create Apartment'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green[700],
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 16,
-                      ),
+                AppFormGridItem(
+                  fullWidth: true,
+                  child: TextFormField(
+                    controller: _locationController,
+                    decoration: const InputDecoration(
+                      labelText: 'Location *',
+                      hintText: 'Enter location',
+                      prefixIcon: Icon(Icons.location_on_outlined),
                     ),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Location is required';
+                      }
+                      return null;
+                    },
                   ),
-                ],
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            const AppFormSectionLabel('Delivery'),
+            AppFormGrid(
+              children: [
+                DropdownButtonFormField<String>(
+                  value: _deliveryDay,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Delivery Day *',
+                    prefixIcon: Icon(Icons.calendar_today_outlined),
+                  ),
+                  items: _deliveryDays.map((day) {
+                    return DropdownMenuItem<String>(
+                      value: day,
+                      child: Text(day),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() => _deliveryDay = value);
+                    }
+                  },
+                ),
+                TextFormField(
+                  controller: _deliveryTimeController,
+                  decoration: const InputDecoration(
+                    labelText: 'Delivery Time *',
+                    hintText: 'e.g., 08:00 AM',
+                    prefixIcon: Icon(Icons.access_time),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Delivery time is required';
+                    }
+                    return null;
+                  },
+                ),
+                TextFormField(
+                  controller: _pickupPointController,
+                  decoration: const InputDecoration(
+                    labelText: 'Pickup Point *',
+                    hintText: 'Enter pickup point',
+                    prefixIcon: Icon(Icons.place_outlined),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Pickup point is required';
+                    }
+                    return null;
+                  },
+                ),
+                DropdownButtonFormField<bool>(
+                  value: _isActive,
+                  decoration: const InputDecoration(
+                    labelText: 'Status *',
+                    prefixIcon: Icon(Icons.toggle_on_outlined),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: true,
+                      child: Text('Active'),
+                    ),
+                    DropdownMenuItem(
+                      value: false,
+                      child: Text('Inactive'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() => _isActive = value);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

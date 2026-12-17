@@ -1,6 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AdminSettingsPage extends ConsumerStatefulWidget {
   const AdminSettingsPage({super.key});
@@ -33,7 +34,7 @@ class _AdminSettingsPageState extends ConsumerState<AdminSettingsPage> {
           .collection('settings')
           .doc('payment')
           .get();
-      
+
       if (doc.exists && mounted) {
         setState(() {
           _gpayIdController.text = doc.data()?['gpayId'] ?? '';
@@ -60,10 +61,13 @@ class _AdminSettingsPageState extends ConsumerState<AdminSettingsPage> {
       await FirebaseFirestore.instance
           .collection('settings')
           .doc('payment')
-          .set({
-        'gpayId': _gpayIdController.text.trim(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+          .set(
+        {
+          'gpayId': _gpayIdController.text.trim(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -88,111 +92,122 @@ class _AdminSettingsPageState extends ConsumerState<AdminSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        title: const Text('Settings'),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
-        elevation: 0,
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Payment Settings',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Configure your GPay ID for receiving payments during deliveries',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.grey[600],
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        const Divider(),
-                        const SizedBox(height: 24),
-                        TextFormField(
-                          controller: _gpayIdController,
-                          decoration: InputDecoration(
-                            labelText: 'GPay ID',
-                            hintText: 'e.g., example@okicici',
-                            prefixIcon: const Icon(Icons.account_balance_wallet),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            filled: true,
-                            fillColor: Colors.grey[50],
-                          ),
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Please enter a GPay ID';
-                            }
-                            if (!value.contains('@')) {
-                              return 'Please enter a valid GPay ID (e.g., example@okicici)';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'This GPay ID will be displayed to customers during delivery checkout for GPay payments.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 48,
-                          child: ElevatedButton(
-                            onPressed: _isLoading ? null : _saveSettings,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.green[700],
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
+    if (_isLoading) {
+      return const AppLoadingState(message: 'Loading settings…');
+    }
+
+    return AppPage(
+      maxWidth: 880,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const AppPageHeader(
+            title: 'Settings',
+            subtitle: 'Configure how payments are collected on delivery',
+          ),
+          SizedBox(height: context.sectionGap),
+          Form(
+            key: _formKey,
+            child: AppSectionCard(
+              icon: Icons.account_balance_wallet_outlined,
+              title: 'Payment Settings',
+              subtitle:
+                  'Configure your GPay ID for receiving payments during deliveries',
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final narrow = constraints.maxWidth < 480;
+                  final saveButton = ElevatedButton(
+                    onPressed: _isLoading ? null : _saveSettings,
+                    child: _isLoading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
                               ),
                             ),
-                            child: _isLoading
-                                ? const SizedBox(
-                                    height: 20,
-                                    width: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white,
-                                      ),
-                                    ),
-                                  )
-                                : const Text('Save Settings'),
+                          )
+                        : const Text('Save Settings'),
+                  );
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppFormGrid(
+                        children: [
+                          TextFormField(
+                            controller: _gpayIdController,
+                            decoration: const InputDecoration(
+                              labelText: 'GPay ID',
+                              hintText: 'e.g., example@okicici',
+                              prefixIcon: Icon(
+                                Icons.account_balance_wallet_outlined,
+                                size: 20,
+                              ),
+                            ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Please enter a GPay ID';
+                              }
+                              if (!value.contains('@')) {
+                                return 'Please enter a valid GPay ID (e.g., example@okicici)';
+                              }
+                              return null;
+                            },
                           ),
+                          _buildInfoNote(
+                            context,
+                            'This GPay ID will be displayed to customers during delivery checkout for GPay payments.',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      const Divider(),
+                      const SizedBox(height: AppSpacing.lg),
+                      if (narrow)
+                        saveButton
+                      else
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: saveButton,
                         ),
-                      ],
-                    ),
-                  ),
-                ),
+                    ],
+                  );
+                },
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoNote(BuildContext context, String text) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline, size: 18, color: AppColors.info),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: AppColors.textSecondary),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

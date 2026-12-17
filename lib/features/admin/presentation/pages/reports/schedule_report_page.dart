@@ -1,5 +1,6 @@
 import 'package:f2c/core/shared/logger/app_logger.dart';
 import 'package:f2c/core/shared/utils/download/file_download.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/features/admin/models/schedule_report_models.dart';
 import 'package:f2c/features/admin/providers/schedule_report_providers.dart';
 import 'package:f2c/features/admin/services/schedule_report_calculator.dart';
@@ -241,101 +242,86 @@ class _ScheduleReportPageState extends ConsumerState<ScheduleReportPage> {
     final filtered = all.where(_filters.matches).toList();
     final view = ScheduleReportView(filtered);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _buildHeader(
-            canDownload: filtered.isNotEmpty && !async.isLoading,
-            view: view,
-            all: all,
-          ),
-          const SizedBox(height: 12),
-          _buildFilters(all),
-          const SizedBox(height: 12),
-          ...async.when(
-            loading: () => [
-              const Padding(
-                padding: EdgeInsets.all(48),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            ],
-            error: (e, _) => [_buildError(e)],
-            data: (_) => [
-              _buildKpis(view),
-              if (view.fallbackLines > 0) ...[
-                const SizedBox(height: 12),
-                _buildFallbackNotice(view.fallbackLines),
-              ],
-              const SizedBox(height: 12),
-              _buildTabs(),
-              const SizedBox(height: 8),
-              if (filtered.isEmpty)
-                _buildEmpty(all.isEmpty)
-              else
-                _buildTable(view),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+    final padding = context.pagePadding;
+    final gap = context.sectionGap;
 
-  Widget _card({required Widget child, EdgeInsets? padding}) => Container(
-        padding: padding ?? const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Centre the content column on very wide monitors.
+        final extra =
+            constraints.maxWidth - ResponsiveBreakpoints.contentMaxWidth;
+        final side = padding.left + (extra > 0 ? extra / 2 : 0);
+
+        return ListView(
+          padding: EdgeInsets.fromLTRB(side, padding.top, side, padding.bottom),
+          children: [
+            _buildHeader(
+              canDownload: filtered.isNotEmpty && !async.isLoading,
+              view: view,
+              all: all,
+            ),
+            SizedBox(height: gap),
+            _buildFilters(all),
+            SizedBox(height: gap),
+            ...async.when(
+              loading: () => [
+                const AppSurface(
+                  child: Padding(
+                    padding: EdgeInsets.all(AppSpacing.xxl),
+                    child: AppLoadingState(message: 'Building report…'),
+                  ),
+                ),
+              ],
+              error: (e, _) => [_buildError(e)],
+              data: (_) => [
+                _buildKpis(view),
+                if (view.fallbackLines > 0) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  _buildFallbackNotice(view.fallbackLines),
+                ],
+                SizedBox(height: gap),
+                _buildTabs(),
+                const SizedBox(height: AppSpacing.md),
+                if (filtered.isEmpty)
+                  _buildEmpty(all.isEmpty)
+                else
+                  _buildTable(view),
+              ],
             ),
           ],
-        ),
-        child: child,
-      );
+        );
+      },
+    );
+  }
 
   Widget _buildHeader({
     required bool canDownload,
     required ScheduleReportView view,
     required List<ReportLine> all,
   }) {
-    final title = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Schedule Reports',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Ordered vs packed vs delivered, per schedule delivery',
-          style: TextStyle(fontSize: 13, color: Colors.grey[600]),
-        ),
-      ],
-    );
-    final actions = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          tooltip: 'Refresh',
-          icon: const Icon(Icons.refresh),
+    return AppPageHeader(
+      title: 'Schedule Reports',
+      subtitle: 'Ordered vs packed vs delivered, per schedule delivery',
+      actions: [
+        OutlinedButton.icon(
           onPressed: _refresh,
+          icon: const Icon(Icons.refresh, size: 18),
+          label: const Text('Refresh'),
         ),
-        const SizedBox(width: 4),
         PopupMenuButton<bool>(
           enabled: canDownload,
           tooltip: canDownload ? 'Download' : 'Nothing to download',
+          position: PopupMenuPosition.under,
           onSelected: (excel) =>
               _download(excel: excel, view: view, all: all),
           itemBuilder: (_) => [
             const PopupMenuItem(
               value: true,
               child: ListTile(
-                leading: Icon(Icons.table_chart_outlined, color: Colors.green),
+                leading: Icon(
+                  Icons.table_chart_outlined,
+                  color: AppColors.primary,
+                ),
                 title: Text('Excel (.xlsx)'),
                 subtitle: Text('All 4 views + filters, one sheet each'),
                 contentPadding: EdgeInsets.zero,
@@ -344,49 +330,55 @@ class _ScheduleReportPageState extends ConsumerState<ScheduleReportPage> {
             PopupMenuItem(
               value: false,
               child: ListTile(
-                leading: const Icon(Icons.description_outlined),
+                leading: const Icon(
+                  Icons.description_outlined,
+                  color: AppColors.textSecondary,
+                ),
                 title: const Text('CSV'),
                 subtitle: Text('Current view: ${_tab.label}'),
                 contentPadding: EdgeInsets.zero,
               ),
             ),
           ],
+          // Styled like the theme's primary button; the menu handles taps.
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             decoration: BoxDecoration(
-              color: canDownload ? const Color(0xFF2196F3) : Colors.grey[300],
-              borderRadius: BorderRadius.circular(6),
+              color: canDownload ? AppColors.primary : AppColors.neutralSoft,
+              borderRadius: AppRadius.mdAll,
+              border: canDownload
+                  ? null
+                  : Border.all(color: AppColors.border),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.download, size: 18, color: Colors.white),
-                SizedBox(width: 6),
+                Icon(
+                  Icons.download_outlined,
+                  size: 18,
+                  color: canDownload ? Colors.white : AppColors.textMuted,
+                ),
+                const SizedBox(width: AppSpacing.sm),
                 Text(
                   'Download',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: canDownload ? Colors.white : AppColors.textMuted,
                     fontWeight: FontWeight.w600,
+                    fontSize: 14,
                   ),
                 ),
-                Icon(Icons.arrow_drop_down, color: Colors.white),
+                const SizedBox(width: AppSpacing.xs),
+                Icon(
+                  Icons.expand_more,
+                  size: 18,
+                  color: canDownload ? Colors.white : AppColors.textMuted,
+                ),
               ],
             ),
           ),
         ),
       ],
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) => constraints.maxWidth < 560
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                title,
-                const SizedBox(height: 8),
-                Align(alignment: Alignment.centerRight, child: actions),
-              ],
-            )
-          : Row(children: [Expanded(child: title), actions]),
     );
   }
 
@@ -410,107 +402,137 @@ class _ScheduleReportPageState extends ConsumerState<ScheduleReportPage> {
             farmers[a]!.toLowerCase().compareTo(farmers[b]!.toLowerCase()),
       );
 
-    return _card(
-      child: Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          _FilterDropdown<_DatePreset>(
-            icon: Icons.date_range,
-            value: _preset,
-            options: [for (final p in _DatePreset.values) (p, p.label)],
-            onChanged: (p) => _selectPreset(p ?? _DatePreset.thisMonth),
-            allowNull: false,
-          ),
-          InkWell(
-            borderRadius: BorderRadius.circular(6),
-            onTap: () => _selectPreset(_DatePreset.custom),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-              decoration: BoxDecoration(
-                border: Border.all(color: const Color(0xFF2196F3)),
-                borderRadius: BorderRadius.circular(6),
-                color: const Color(0xFF2196F3).withValues(alpha: 0.05),
+    return AppSurface(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final narrow = constraints.maxWidth < 560;
+          return Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _FilterDropdown<_DatePreset>(
+                icon: Icons.date_range_outlined,
+                value: _preset,
+                options: [for (final p in _DatePreset.values) (p, p.label)],
+                onChanged: (p) => _selectPreset(p ?? _DatePreset.thisMonth),
+                allowNull: false,
               ),
-              child: Text(
-                '${_dayFormat.format(_range.from)} – ${_dayFormat.format(_range.to)}',
-                style: const TextStyle(fontSize: 13, color: Color(0xFF2196F3)),
-              ),
-            ),
-          ),
-          _FilterDropdown<String>(
-            icon: Icons.hub_outlined,
-            allLabel: 'All Hubs',
-            value: _filters.hub,
-            options: [for (final h in distinct((l) => l.hubName)) (h, h)],
-            onChanged: (v) => _setFilters(_copyFilters(hub: v)),
-          ),
-          _FilterDropdown<String>(
-            icon: Icons.event_note_outlined,
-            allLabel: 'All Schedules',
-            value: _filters.schedule,
-            options: [
-              for (final s in distinct((l) => l.scheduleName)) (s, s),
-            ],
-            onChanged: (v) => _setFilters(_copyFilters(schedule: v)),
-          ),
-          _FilterDropdown<String>(
-            icon: Icons.agriculture_outlined,
-            allLabel: 'All Farmers',
-            value: _filters.farmerId,
-            options: [for (final id in farmerIds) (id, farmers[id]!)],
-            onChanged: (v) => _setFilters(_copyFilters(farmerId: v)),
-          ),
-          _FilterDropdown<String>(
-            icon: Icons.category_outlined,
-            allLabel: 'All Categories',
-            value: _filters.category,
-            options: [for (final c in distinct((l) => l.category)) (c, c)],
-            onChanged: (v) => _setFilters(_copyFilters(category: v)),
-          ),
-          _FilterDropdown<OrderStatus>(
-            icon: Icons.flag_outlined,
-            allLabel: 'All Statuses',
-            value: _filters.status,
-            options: [
-              for (final s in OrderStatus.values) (s, s.displayName),
-            ],
-            onChanged: (v) => _setFilters(_copyFilters(status: v)),
-          ),
-          SizedBox(
-            width: 240,
-            child: TextField(
-              controller: _searchController,
-              onChanged: (v) => _setFilters(_copyFilters(search: v)),
-              style: const TextStyle(fontSize: 13),
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: 'Search product, customer, order ID',
-                prefixIcon: const Icon(Icons.search, size: 18),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(6),
+              Material(
+                color: AppColors.infoSoft.withValues(alpha: 0.45),
+                shape: RoundedRectangleBorder(
+                  borderRadius: AppRadius.mdAll,
+                  side: BorderSide(
+                    color: AppColors.info.withValues(alpha: 0.35),
+                  ),
                 ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                child: InkWell(
+                  customBorder: RoundedRectangleBorder(
+                    borderRadius: AppRadius.mdAll,
+                  ),
+                  onTap: () => _selectPreset(_DatePreset.custom),
+                  child: Container(
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.event_outlined,
+                          size: 16,
+                          color: AppColors.info,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            '${_dayFormat.format(_range.from)} – ${_dayFormat.format(_range.to)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.info,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ),
-          FilterChip(
-            label: const Text(
-              'Only not fully delivered',
-              style: TextStyle(fontSize: 13),
-            ),
-            selected: _filters.onlyNotFullyDelivered,
-            onSelected: (v) =>
-                _setFilters(_copyFilters(onlyNotFullyDelivered: v)),
-          ),
-          if (_filters.activeCount > 0)
-            TextButton.icon(
-              onPressed: _clearFilters,
-              icon: const Icon(Icons.clear, size: 16),
-              label: Text('Clear filters (${_filters.activeCount})'),
-            ),
-        ],
+              _FilterDropdown<String>(
+                icon: Icons.hub_outlined,
+                allLabel: 'All Hubs',
+                value: _filters.hub,
+                options: [for (final h in distinct((l) => l.hubName)) (h, h)],
+                onChanged: (v) => _setFilters(_copyFilters(hub: v)),
+              ),
+              _FilterDropdown<String>(
+                icon: Icons.event_note_outlined,
+                allLabel: 'All Schedules',
+                value: _filters.schedule,
+                options: [
+                  for (final s in distinct((l) => l.scheduleName)) (s, s),
+                ],
+                onChanged: (v) => _setFilters(_copyFilters(schedule: v)),
+              ),
+              _FilterDropdown<String>(
+                icon: Icons.agriculture_outlined,
+                allLabel: 'All Farmers',
+                value: _filters.farmerId,
+                options: [for (final id in farmerIds) (id, farmers[id]!)],
+                onChanged: (v) => _setFilters(_copyFilters(farmerId: v)),
+              ),
+              _FilterDropdown<String>(
+                icon: Icons.category_outlined,
+                allLabel: 'All Categories',
+                value: _filters.category,
+                options: [for (final c in distinct((l) => l.category)) (c, c)],
+                onChanged: (v) => _setFilters(_copyFilters(category: v)),
+              ),
+              _FilterDropdown<OrderStatus>(
+                icon: Icons.flag_outlined,
+                allLabel: 'All Statuses',
+                value: _filters.status,
+                options: [
+                  for (final s in OrderStatus.values) (s, s.displayName),
+                ],
+                onChanged: (v) => _setFilters(_copyFilters(status: v)),
+              ),
+              SizedBox(
+                width: narrow ? double.infinity : 280,
+                height: 40,
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: (v) => _setFilters(_copyFilters(search: v)),
+                  style: const TextStyle(fontSize: 13),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    hintText: 'Search product, customer, order ID',
+                    prefixIcon: Icon(Icons.search, size: 18),
+                    contentPadding: EdgeInsets.symmetric(vertical: 10),
+                  ),
+                ),
+              ),
+              FilterChip(
+                label: const Text(
+                  'Only not fully delivered',
+                  style: TextStyle(fontSize: 13),
+                ),
+                selected: _filters.onlyNotFullyDelivered,
+                onSelected: (v) =>
+                    _setFilters(_copyFilters(onlyNotFullyDelivered: v)),
+              ),
+              if (_filters.activeCount > 0)
+                TextButton.icon(
+                  onPressed: _clearFilters,
+                  icon: const Icon(Icons.clear, size: 16),
+                  label: Text('Clear filters (${_filters.activeCount})'),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -557,61 +579,43 @@ class _ScheduleReportPageState extends ConsumerState<ScheduleReportPage> {
         Colors.red,
       ),
     ];
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
+    return AppStatGrid(
+      minTileWidth: 180,
+      spacing: AppSpacing.md,
       children: [
         for (final (label, value, icon, color) in kpis)
-          Container(
-            width: 170,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: color.withValues(alpha: 0.25)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, color: color, size: 20),
-                const SizedBox(height: 8),
-                Text(
-                  label,
-                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: color,
-                  ),
-                ),
-              ],
-            ),
+          AppStatCard(
+            label: label,
+            value: value,
+            icon: icon,
+            color: color,
           ),
       ],
     );
   }
 
   Widget _buildFallbackNotice(int count) => Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
-          color: Colors.amber.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.amber),
+          color: AppColors.warningSoft.withValues(alpha: 0.6),
+          borderRadius: AppRadius.mdAll,
+          border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
         ),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.info_outline, color: Colors.amber),
-            const SizedBox(width: 8),
+            const Icon(Icons.info_outline, color: AppColors.warning, size: 20),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
                 '$count item line(s) belong to packed orders that have no bill '
                 'line with the original quantity, so their packed quantity is '
                 'shown as ordered. They are marked in the Order Lines view.',
-                style: const TextStyle(fontSize: 13),
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textPrimary,
+                  height: 1.4,
+                ),
               ),
             ),
           ],
@@ -627,6 +631,17 @@ class _ScheduleReportPageState extends ConsumerState<ScheduleReportPage> {
           ],
           selected: {_tab},
           showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(
+            backgroundColor: AppColors.surface,
+            selectedBackgroundColor: AppColors.primarySoft,
+            selectedForegroundColor: AppColors.primaryHover,
+            foregroundColor: AppColors.textSecondary,
+            side: const BorderSide(color: AppColors.border),
+            textStyle: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           onSelectionChanged: (s) => setState(() {
             _tab = s.first;
             _sortColumn = null;
@@ -636,47 +651,26 @@ class _ScheduleReportPageState extends ConsumerState<ScheduleReportPage> {
         ),
       );
 
-  Widget _buildEmpty(bool noData) => _card(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          children: [
-            Icon(Icons.assessment_outlined, size: 64, color: Colors.grey[300]),
-            const SizedBox(height: 12),
-            Text(
-              noData
-                  ? 'No orders with a delivery date in this range.'
-                  : 'No rows match the selected filters.',
-              style: TextStyle(fontSize: 15, color: Colors.grey[700]),
-              textAlign: TextAlign.center,
-            ),
-            if (!noData) ...[
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: _clearFilters,
-                child: const Text('Clear filters'),
-              ),
-            ],
-          ],
+  Widget _buildEmpty(bool noData) => AppSurface(
+        child: AppEmptyState(
+          icon: Icons.assessment_outlined,
+          title: noData
+              ? 'No orders with a delivery date in this range.'
+              : 'No rows match the selected filters.',
+          action: noData
+              ? null
+              : OutlinedButton(
+                  onPressed: _clearFilters,
+                  child: const Text('Clear filters'),
+                ),
         ),
       );
 
-  Widget _buildError(Object error) => _card(
-        child: Column(
-          children: [
-            const Icon(Icons.error_outline, color: Colors.red, size: 48),
-            const SizedBox(height: 8),
-            Text(
-              error.toString(),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.red),
-            ),
-            const SizedBox(height: 8),
-            ElevatedButton.icon(
-              onPressed: _refresh,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
-            ),
-          ],
+  Widget _buildError(Object error) => AppSurface(
+        child: AppErrorState(
+          title: 'Unable to load the report',
+          message: error.toString(),
+          onRetry: _refresh,
         ),
       );
 
@@ -691,13 +685,17 @@ class _ScheduleReportPageState extends ConsumerState<ScheduleReportPage> {
     return Colors.red;
   }
 
+  /// Maps the legacy status colours used below to design-system tones.
+  static Color? _toneColor(Color? color) =>
+      color == null ? null : AppTone.fromColor(color).foreground;
+
   static DataCell _text(String value, {Color? color, bool bold = false}) =>
       DataCell(
         Text(
           value,
           style: TextStyle(
             fontSize: 13,
-            color: color,
+            color: _toneColor(color) ?? AppColors.textPrimary,
             fontWeight: bold ? FontWeight.w600 : null,
           ),
         ),
@@ -724,7 +722,7 @@ class _ScheduleReportPageState extends ConsumerState<ScheduleReportPage> {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.bold,
-            color: _fulfilmentColor(value),
+            color: _toneColor(_fulfilmentColor(value)),
           ),
         ),
       );
@@ -736,16 +734,9 @@ class _ScheduleReportPageState extends ConsumerState<ScheduleReportPage> {
       int.parse(status.statusColor.substring(1), radix: 16) | 0xFF000000,
     );
     return DataCell(
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Text(
-          status.displayName,
-          style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600),
-        ),
+      AppStatusBadge(
+        label: status.displayName,
+        tone: AppTone(color, color.withValues(alpha: 0.12)),
       ),
     );
   }
@@ -887,7 +878,36 @@ class _ScheduleReportPageState extends ConsumerState<ScheduleReportPage> {
       children: [
         Theme(
           data: Theme.of(context).copyWith(
-            cardTheme: const CardThemeData(elevation: 1, margin: EdgeInsets.zero),
+            cardTheme: CardThemeData(
+              elevation: 0,
+              margin: EdgeInsets.zero,
+              color: AppColors.surface,
+              surfaceTintColor: Colors.transparent,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: AppRadius.lgAll,
+                side: const BorderSide(color: AppColors.border),
+              ),
+            ),
+            dataTableTheme: DataTableThemeData(
+              headingRowColor:
+                  const WidgetStatePropertyAll(AppColors.surfaceMuted),
+              headingTextStyle: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textTertiary,
+              ),
+              dividerThickness: 1,
+              dataRowColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.hovered)
+                    ? AppColors.surfaceMuted
+                    : null,
+              ),
+            ),
+            dividerTheme: const DividerThemeData(
+              color: AppColors.border,
+              thickness: 1,
+            ),
           ),
           child: PaginatedDataTable(
             key: ValueKey('$_tab-$_tableEpoch-$_sortColumn-$_sortAscending'),
@@ -909,7 +929,11 @@ class _ScheduleReportPageState extends ConsumerState<ScheduleReportPage> {
                 DataColumn(
                   label: Text(
                     columns[i].label,
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                      color: AppColors.textTertiary,
+                    ),
                   ),
                   numeric: columns[i].numeric,
                   onSort: (index, ascending) => setState(() {
@@ -925,10 +949,10 @@ class _ScheduleReportPageState extends ConsumerState<ScheduleReportPage> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.only(top: 8, left: 4),
+          padding: const EdgeInsets.only(top: AppSpacing.sm, left: AppSpacing.xs),
           child: Text(
             footer,
-            style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+            style: const TextStyle(fontSize: 12, color: AppColors.textTertiary),
           ),
         ),
       ],
@@ -999,20 +1023,25 @@ class _FilterDropdown<T> extends StatelessWidget {
         (value, value.toString()),
     ];
     final selected = value != null;
+    final active = allowNull && selected;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      alignment: Alignment.centerLeft,
       decoration: BoxDecoration(
         border: Border.all(
-          color: allowNull && selected ? const Color(0xFF2196F3) : Colors.grey[300]!,
+          color: active ? AppColors.primary : AppColors.border,
         ),
-        borderRadius: BorderRadius.circular(6),
-        color: Colors.grey[50],
+        borderRadius: AppRadius.mdAll,
+        color: active ? AppColors.primarySubtle : AppColors.surface,
       ),
       child: DropdownButton<T?>(
         value: value,
         underline: const SizedBox(),
         isDense: true,
-        style: const TextStyle(fontSize: 13, color: Colors.black87),
+        borderRadius: AppRadius.mdAll,
+        icon: const Icon(Icons.expand_more, size: 18),
+        style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
         items: [
           for (final (v, label) in entries)
             DropdownMenuItem<T?>(
@@ -1028,7 +1057,11 @@ class _FilterDropdown<T> extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 16, color: Colors.grey[700]),
+                Icon(
+                  icon,
+                  size: 16,
+                  color: active ? AppColors.primary : AppColors.textTertiary,
+                ),
                 const SizedBox(width: 6),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 180),

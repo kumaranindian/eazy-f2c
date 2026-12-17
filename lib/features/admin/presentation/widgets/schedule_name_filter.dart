@@ -1,10 +1,12 @@
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/features/admin/utils/schedule_filter.dart';
 import 'package:f2c/features/customer/models/order_model.dart';
 import 'package:flutter/material.dart';
 
 /// Schedule name dropdown for the admin order-based pages. Options come from
 /// the schedule names present on [orders], so it only offers schedules that
-/// can actually match. Styled like the other filter dropdowns on those pages.
+/// can actually match. Rendered as a compact outlined dropdown that matches
+/// the other toolbar filters (44px tall, 1px border, white fill).
 class ScheduleNameFilter extends StatelessWidget {
   const ScheduleNameFilter({
     super.key,
@@ -53,39 +55,68 @@ class ScheduleNameFilter extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: _maxLabelWidth),
           child: Text(
             labelOf(value),
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 13),
+            style: const TextStyle(fontSize: 13.5),
           ),
         );
 
+    final isFiltered = selected != null;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      height: 44,
+      padding: const EdgeInsets.only(left: 12, right: 8),
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey[300]!),
-        borderRadius: BorderRadius.circular(6),
-        color: Colors.grey[50],
+        color: isFiltered ? AppColors.primarySubtle : AppColors.surface,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(
+          color: isFiltered ? AppColors.primary : AppColors.borderStrong,
+        ),
       ),
-      child: DropdownButton<String?>(
-        value: selected,
-        underline: const SizedBox(),
-        isDense: true,
-        style: const TextStyle(fontSize: 13, color: Colors.black87),
-        items: [
-          for (final option in options)
-            DropdownMenuItem<String?>(value: option, child: label(option)),
-        ],
-        selectedItemBuilder: (context) => [
-          for (final option in options)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.event_note_outlined, size: 16),
-                const SizedBox(width: 6),
-                label(option),
-              ],
+      child: Center(
+        widthFactor: 1,
+        child: DropdownButton<String?>(
+          value: selected,
+          underline: const SizedBox(),
+          isDense: true,
+          borderRadius: AppRadius.mdAll,
+          dropdownColor: AppColors.surface,
+          icon: const Padding(
+            padding: EdgeInsets.only(left: 4),
+            child: Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 20,
+              color: AppColors.textTertiary,
             ),
-        ],
-        onChanged: onChanged,
+          ),
+          style: const TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w500,
+            color: AppColors.textPrimary,
+          ),
+          items: [
+            for (final option in options)
+              DropdownMenuItem<String?>(value: option, child: label(option)),
+          ],
+          selectedItemBuilder: (context) => [
+            for (final option in options)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.event_note_outlined,
+                    size: 18,
+                    color: isFiltered
+                        ? AppColors.primary
+                        : AppColors.textTertiary,
+                  ),
+                  const SizedBox(width: 8),
+                  label(option),
+                ],
+              ),
+          ],
+          onChanged: onChanged,
+        ),
       ),
     );
   }

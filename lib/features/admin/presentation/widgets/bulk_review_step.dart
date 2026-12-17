@@ -1,3 +1,4 @@
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/features/admin/models/bulk_product_row.dart';
 import 'package:f2c/features/admin/presentation/widgets/bulk_row_edit_dialog.dart';
 import 'package:f2c/features/admin/providers/bulk_product_import_provider.dart';
@@ -46,41 +47,52 @@ class _BulkReviewStepState extends ConsumerState<BulkReviewStep> {
   Future<void> _confirmAndImport(BulkImportState state) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Import products?'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${state.newCount} new products will be created.'),
-            if (state.updateCount > 0)
-              Text('${state.updateCount} existing products will be updated.'),
-            if (state.newCategoryNames.isNotEmpty)
-              Text('${state.newCategoryNames.length} new categories will be '
-                  'created.'),
-            if (state.newUnitNames.isNotEmpty)
-              Text('${state.newUnitNames.length} new units will be created.'),
-            const SizedBox(height: 8),
-            const Text(
-              'Products are created active, without images.',
-              style: TextStyle(color: Colors.grey),
-            ),
-          ],
-        ),
+      builder: (context) => AppDialog(
+        title: 'Import products?',
+        subtitle: 'Please confirm before anything is saved',
+        icon: Icons.cloud_upload_outlined,
+        maxWidth: 440,
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green[700],
-              foregroundColor: Colors.white,
-            ),
             child: const Text('Import'),
           ),
         ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${state.newCount} new products will be created.',
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+            if (state.updateCount > 0)
+              Text(
+                '${state.updateCount} existing products will be updated.',
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+            if (state.newCategoryNames.isNotEmpty)
+              Text(
+                '${state.newCategoryNames.length} new categories will be '
+                'created.',
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+            if (state.newUnitNames.isNotEmpty)
+              Text(
+                '${state.newUnitNames.length} new units will be created.',
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'Products are created active, without images.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
       ),
     );
     if (ok == true) {
@@ -99,7 +111,7 @@ class _BulkReviewStepState extends ConsumerState<BulkReviewStep> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= _tableBreakpoint;
-        final pad = constraints.maxWidth < 600 ? 12.0 : 20.0;
+        final pad = constraints.maxWidth < 600 ? 16.0 : 24.0;
 
         return Column(
           children: [
@@ -107,7 +119,7 @@ class _BulkReviewStepState extends ConsumerState<BulkReviewStep> {
               child: CustomScrollView(
                 slivers: [
                   SliverPadding(
-                    padding: EdgeInsets.fromLTRB(pad, 12, pad, 0),
+                    padding: EdgeInsets.fromLTRB(pad, 16, pad, 0),
                     sliver: SliverToBoxAdapter(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,12 +134,12 @@ class _BulkReviewStepState extends ConsumerState<BulkReviewStep> {
                               padding: const EdgeInsets.only(top: 8),
                               child: Text(
                                 state.errors.join('\n'),
-                                style: TextStyle(color: Colors.red[800]),
+                                style: const TextStyle(color: AppColors.error),
                               ),
                             ),
                           if (state.unmatchedFarmerNames.isNotEmpty)
                             _FarmerMapping(state: state),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 16),
                           _Toolbar(
                             searchController: _searchController,
                             onQuery: (v) => setState(() => _query = v),
@@ -138,7 +150,7 @@ class _BulkReviewStepState extends ConsumerState<BulkReviewStep> {
                             shown: filtered,
                             hasDuplicates: state.duplicateCount > 0,
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 12),
                           if (wide) const _TableHeader(),
                         ],
                       ),
@@ -150,13 +162,16 @@ class _BulkReviewStepState extends ConsumerState<BulkReviewStep> {
                       child: Center(
                         child: Padding(
                           padding: EdgeInsets.all(24),
-                          child: Text('No rows match the current filter'),
+                          child: Text(
+                            'No rows match the current filter',
+                            style: TextStyle(color: AppColors.textTertiary),
+                          ),
                         ),
                       ),
                     )
                   else
                     SliverPadding(
-                      padding: EdgeInsets.fromLTRB(pad, 0, pad, 12),
+                      padding: EdgeInsets.fromLTRB(pad, 0, pad, 16),
                       sliver: SliverList.builder(
                         itemCount: filtered.length,
                         itemBuilder: (context, index) {
@@ -209,12 +224,20 @@ class _Summary extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget chip(String label, int count, BulkRowStatus? status, Color color) {
       final isSelected = selected == status;
+      final tone = AppTone.fromColor(color);
       return ChoiceChip(
         selected: isSelected,
         onSelected: (_) => onSelect(isSelected ? null : status),
         label: Text('$label $count'),
-        selectedColor: color.withOpacity(0.2),
-        side: BorderSide(color: color.withOpacity(0.5)),
+        showCheckmark: false,
+        labelStyle: TextStyle(
+          fontWeight: FontWeight.w600,
+          color: isSelected ? tone.foreground : AppColors.textSecondary,
+        ),
+        selectedColor: tone.background,
+        side: BorderSide(
+          color: isSelected ? tone.foreground : AppColors.border,
+        ),
         visualDensity: VisualDensity.compact,
       );
     }
@@ -246,28 +269,36 @@ class _Summary extends StatelessWidget {
             chip('Errors', state.errorCount, BulkRowStatus.error, Colors.red),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         for (final l in lines)
-          Text(l, style: TextStyle(color: Colors.grey[800], fontSize: 13)),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: Colors.blue[50],
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.blue[100]!),
+          Text(
+            l,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 13,
+            ),
           ),
-          child: Row(
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.infoSoft,
+            borderRadius: AppRadius.mdAll,
+          ),
+          child: const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.info_outline, size: 18, color: Colors.blue[700]),
-              const SizedBox(width: 8),
-              const Expanded(
+              Icon(Icons.info_outline, size: 18, color: AppColors.info),
+              SizedBox(width: 8),
+              Expanded(
                 child: Text(
                   'Products are created active with no image (a "no image" '
                   'icon is shown). Rows with errors are skipped. Nothing is '
                   'saved until you approve below.',
-                  style: TextStyle(fontSize: 13),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
             ],
@@ -293,24 +324,39 @@ class _FarmerMapping extends ConsumerWidget {
 
     return Container(
       margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.orange[50],
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.orange[200]!),
+        color: AppColors.warningSoft.withValues(alpha: 0.5),
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(
+          color: AppColors.warning.withValues(alpha: 0.35),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Farmers not found',
-            style: TextStyle(fontWeight: FontWeight.bold),
+          const Row(
+            children: [
+              Icon(
+                Icons.person_search_outlined,
+                size: 18,
+                color: AppColors.warning,
+              ),
+              SizedBox(width: 8),
+              Text(
+                'Farmers not found',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 4),
           const Text(
             'Only existing farmers can be used. If the sheet spells a '
             'farmer differently, pick the matching farmer.',
-            style: TextStyle(fontSize: 13),
+            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 8),
           for (final name in state.unmatchedFarmerNames)
@@ -322,10 +368,6 @@ class _FarmerMapping extends ConsumerWidget {
                     isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: 'Use existing farmer',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                      filled: true,
-                      fillColor: Colors.white,
                     ),
                     items: [
                       for (final f in farmers)
@@ -343,7 +385,10 @@ class _FarmerMapping extends ConsumerWidget {
                   );
                   final label = Text(
                     '"$name"',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
                   );
                   if (c.maxWidth < 560) {
                     return Column(
@@ -398,9 +443,7 @@ class _Toolbar extends ConsumerWidget {
       onChanged: onQuery,
       decoration: const InputDecoration(
         hintText: 'Search product, category or farmer',
-        prefixIcon: Icon(Icons.search),
-        border: OutlineInputBorder(),
-        isDense: true,
+        prefixIcon: Icon(Icons.search, size: 20),
       ),
     );
     final categoryDropdown = DropdownButtonFormField<String?>(
@@ -408,8 +451,6 @@ class _Toolbar extends ConsumerWidget {
       value: categories.contains(category) ? category : null,
       decoration: const InputDecoration(
         labelText: 'Category',
-        border: OutlineInputBorder(),
-        isDense: true,
       ),
       items: [
         const DropdownMenuItem<String?>(value: null, child: Text('All')),
@@ -451,8 +492,14 @@ class _Toolbar extends ConsumerWidget {
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text('${shown.length} shown',
-                style: TextStyle(color: Colors.grey[700], fontSize: 13)),
+            Text(
+              '${shown.length} shown',
+              style: const TextStyle(
+                color: AppColors.textTertiary,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
             TextButton(
               onPressed: shown.isEmpty
                   ? null
@@ -515,22 +562,7 @@ class _StatusChip extends StatelessWidget {
             ? 'Will update'
             : 'Will skip')
         : _statusLabel(row.status);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.5)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color.withOpacity(1),
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
+    return AppStatusBadge.fromColor(label: label, color: color);
   }
 }
 
@@ -557,21 +589,21 @@ class _RowNotes extends StatelessWidget {
                 children: [
                   TextSpan(
                     text: '${c.field} fixed: ',
-                    style: TextStyle(color: Colors.teal[800]),
+                    style: const TextStyle(color: Color(0xFF0F766E)),
                   ),
                   TextSpan(
                     text: c.from,
                     style: const TextStyle(
                       decoration: TextDecoration.lineThrough,
-                      color: Colors.grey,
+                      color: AppColors.textMuted,
                     ),
                   ),
                   const TextSpan(text: '  →  '),
                   TextSpan(
                     text: c.to,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: Colors.teal[800],
+                      color: Color(0xFF0F766E),
                     ),
                   ),
                 ],
@@ -583,9 +615,9 @@ class _RowNotes extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 color: switch (i.severity) {
-                  RowIssueSeverity.error => Colors.red[700],
-                  RowIssueSeverity.warning => Colors.orange[800],
-                  RowIssueSeverity.info => Colors.grey[700],
+                  RowIssueSeverity.error => AppColors.error,
+                  RowIssueSeverity.warning => AppColors.warning,
+                  RowIssueSeverity.info => AppColors.textTertiary,
                 },
               ),
             ),
@@ -623,9 +655,19 @@ class _TableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(fontWeight: FontWeight.bold, fontSize: 12);
+    const style = TextStyle(
+      fontWeight: FontWeight.w600,
+      fontSize: 12,
+      color: AppColors.textTertiary,
+    );
     return Container(
-      color: Colors.grey[100],
+      decoration: const BoxDecoration(
+        color: AppColors.surfaceMuted,
+        border: Border(
+          top: BorderSide(color: AppColors.border),
+          bottom: BorderSide(color: AppColors.border),
+        ),
+      ),
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
       child: const Row(
         children: [
@@ -659,8 +701,10 @@ class _TableRow extends ConsumerWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: Colors.grey[200]!)),
-          color: row.hasError ? Colors.red.withOpacity(0.03) : null,
+          border: const Border(bottom: BorderSide(color: AppColors.border)),
+          color: row.hasError
+              ? AppColors.errorSoft.withValues(alpha: 0.35)
+              : null,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -677,8 +721,13 @@ class _TableRow extends ConsumerWidget {
               width: 44,
               child: Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: Text('${row.sheetRow}',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 12)),
+                child: Text(
+                  '${row.sheetRow}',
+                  style: const TextStyle(
+                    color: AppColors.textTertiary,
+                    fontSize: 12,
+                  ),
+                ),
               ),
             ),
             Expanded(
@@ -688,12 +737,21 @@ class _TableRow extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(row.name,
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    Text(
+                      row.name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
                     if (row.displayName != row.name)
-                      Text(row.displayName,
-                          style:
-                              TextStyle(color: Colors.grey[700], fontSize: 12)),
+                      Text(
+                        row.displayName,
+                        style: const TextStyle(
+                          color: AppColors.textTertiary,
+                          fontSize: 12,
+                        ),
+                      ),
                     _RowNotes(row),
                   ],
                 ),
@@ -783,8 +841,21 @@ class _RowCard extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(k, style: TextStyle(color: Colors.grey[600], fontSize: 11)),
-              Text(v, overflow: TextOverflow.ellipsis),
+              Text(
+                k,
+                style: const TextStyle(
+                  color: AppColors.textTertiary,
+                  fontSize: 11,
+                ),
+              ),
+              Text(
+                v,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ],
           ),
         );
@@ -795,9 +866,11 @@ class _RowCard extends ConsumerWidget {
         margin: const EdgeInsets.only(bottom: 8),
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: AppRadius.lgAll,
           side: BorderSide(
-            color: row.hasError ? Colors.red[200]! : Colors.grey[300]!,
+            color: row.hasError
+                ? AppColors.error.withValues(alpha: 0.4)
+                : AppColors.border,
           ),
         ),
         child: Padding(
@@ -821,15 +894,26 @@ class _RowCard extends ConsumerWidget {
                         children: [
                           Text(
                             row.name,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
                           ),
                           if (row.displayName != row.name)
-                            Text(row.displayName,
-                                style: TextStyle(
-                                    color: Colors.grey[700], fontSize: 12)),
-                          Text('Row ${row.sheetRow}',
-                              style: TextStyle(
-                                  color: Colors.grey[500], fontSize: 11)),
+                            Text(
+                              row.displayName,
+                              style: const TextStyle(
+                                color: AppColors.textTertiary,
+                                fontSize: 12,
+                              ),
+                            ),
+                          Text(
+                            'Row ${row.sheetRow}',
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 11,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -870,11 +954,17 @@ class _RowCard extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Text(row.category,
-                        style: TextStyle(color: Colors.grey[800])),
-                    Text(row.farmerName,
-                        style:
-                            TextStyle(color: Colors.grey[700], fontSize: 12)),
+                    Text(
+                      row.category,
+                      style: const TextStyle(color: AppColors.textSecondary),
+                    ),
+                    Text(
+                      row.farmerName,
+                      style: const TextStyle(
+                        color: AppColors.textTertiary,
+                        fontSize: 12,
+                      ),
+                    ),
                     _RowNotes(row),
                     if (row.isDuplicate && !row.hasError) ...[
                       const SizedBox(height: 8),
@@ -921,23 +1011,18 @@ class _ApprovalBar extends StatelessWidget {
         count == 0
             ? 'No rows to import'
             : 'I have reviewed these $count products and approve the import',
-        style: const TextStyle(fontSize: 14),
+        style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
       ),
     );
     final back = OutlinedButton.icon(
       onPressed: onBack,
-      icon: const Icon(Icons.arrow_back),
+      icon: const Icon(Icons.arrow_back, size: 18),
       label: const Text('Choose another file'),
     );
     final importButton = ElevatedButton.icon(
       onPressed: state.approved && count > 0 ? onImport : null,
-      icon: const Icon(Icons.cloud_upload),
+      icon: const Icon(Icons.cloud_upload_outlined, size: 18),
       label: Text('Import $count products'),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.green[700],
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      ),
     );
 
     // Phone: everything stacked. Tablet: approval on top, buttons on one
@@ -981,8 +1066,9 @@ class _ApprovalBar extends StatelessWidget {
       );
     }
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(phone ? 12 : 20, 8, phone ? 12 : 20, 12),
+    return Container(
+      color: AppColors.surfaceMuted,
+      padding: EdgeInsets.fromLTRB(phone ? 16 : 24, 8, phone ? 16 : 24, 12),
       child: child,
     );
   }

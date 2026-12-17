@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/features/admin/models/customer_model.dart';
-import 'package:f2c/features/admin/models/apartment_model.dart';
 import 'package:f2c/features/admin/providers/customer_providers.dart';
 import 'package:f2c/features/admin/providers/apartment_providers.dart';
 import 'package:f2c/features/authentication/providers/auth_providers.dart';
@@ -142,217 +142,200 @@ class _EditCustomerDialogState extends ConsumerState<EditCustomerDialog> {
   Widget build(BuildContext context) {
     final apartmentsAsync = ref.watch(apartmentsStreamProvider);
 
-    return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Container(
-        width: 600,
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Edit Customer',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
+    return AppDialog(
+      title: 'Edit Customer',
+      subtitle: 'Update contact details and address',
+      icon: Icons.edit_outlined,
+      maxWidth: 680,
+      actions: [
+        OutlinedButton(
+          onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton.icon(
+          onPressed: _isLoading ? null : _handleSubmit,
+          icon: _isLoading
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              TextFormField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Customer Name *',
-                  hintText: 'Enter customer name',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.person),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Customer name is required';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _phoneController,
-                decoration: const InputDecoration(
-                  labelText: 'Phone *',
-                  hintText: '+91 98765 43210',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.phone),
-                ),
-                keyboardType: TextInputType.phone,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Phone is required';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _alternativePhoneController,
-                decoration: const InputDecoration(
-                  labelText: 'Alternative Phone (Optional)',
-                  hintText: '+91 98765 43211',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.phone_android),
-                ),
-                keyboardType: TextInputType.phone,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _emailController,
-                decoration: const InputDecoration(
-                  labelText: 'Email *',
-                  hintText: 'customer@example.com',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.email),
-                ),
-                keyboardType: TextInputType.emailAddress,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Email is required';
-                  }
-                  if (!value.contains('@')) {
-                    return 'Invalid email';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              apartmentsAsync.when(
-                data: (apartments) {
-                  final activeApartments = apartments.where((a) => !a.isDeleted).toList();
-                  return DropdownButtonFormField<String>(
-                    value: _selectedApartmentId,
+                )
+              : const Icon(Icons.check, size: 18),
+          label: Text(_isLoading ? 'Updating...' : 'Update Customer'),
+        ),
+      ],
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const AppFormSectionLabel('Customer details'),
+            AppFormGrid(
+              children: [
+                AppFormGridItem(
+                  fullWidth: true,
+                  child: TextFormField(
+                    controller: _nameController,
                     decoration: const InputDecoration(
-                      labelText: 'Apartment *',
-                      hintText: 'Select apartment',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.apartment),
+                      labelText: 'Customer Name *',
+                      hintText: 'Enter customer name',
+                      prefixIcon: Icon(Icons.person_outline),
                     ),
-                    items: activeApartments.map((apartment) {
-                      return DropdownMenuItem<String>(
-                        value: apartment.id,
-                        child: Text('${apartment.name} - ${apartment.location}'),
-                      );
-                    }).toList(),
-                    onChanged: (value) {
-                      if (value != null) {
-                        final apartment = activeApartments.firstWhere((a) => a.id == value);
-                        setState(() {
-                          _selectedApartmentId = value;
-                          _selectedApartmentName = apartment.name;
-                          _selectedHubId = apartment.hubId;
-                          _selectedHubName = apartment.hubName;
-                          _selectedBranchId = apartment.hubId;
-                          _selectedBranchName = apartment.hubName;
-                        });
-                      }
-                    },
                     validator: (value) {
-                      if (value == null) {
-                        return 'Apartment is required';
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Customer name is required';
                       }
                       return null;
                     },
-                  );
-                },
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, stack) => Text('Error loading apartments: $error'),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _addressController,
-                decoration: const InputDecoration(
-                  labelText: 'Address *',
-                  hintText: 'Enter address',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.location_on),
+                  ),
                 ),
-                maxLines: 2,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Address is required';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<bool>(
-                value: _isActive,
-                decoration: const InputDecoration(
-                  labelText: 'Status *',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.toggle_on_outlined),
+                TextFormField(
+                  controller: _phoneController,
+                  decoration: const InputDecoration(
+                    labelText: 'Phone *',
+                    hintText: '+91 98765 43210',
+                    prefixIcon: Icon(Icons.phone_outlined),
+                  ),
+                  keyboardType: TextInputType.phone,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Phone is required';
+                    }
+                    return null;
+                  },
                 ),
-                items: const [
-                  DropdownMenuItem(
-                    value: true,
-                    child: Text('Active'),
+                TextFormField(
+                  controller: _alternativePhoneController,
+                  decoration: const InputDecoration(
+                    labelText: 'Alternative Phone (Optional)',
+                    hintText: '+91 98765 43211',
+                    prefixIcon: Icon(Icons.phone_android_outlined),
                   ),
-                  DropdownMenuItem(
-                    value: false,
-                    child: Text('Inactive'),
+                  keyboardType: TextInputType.phone,
+                ),
+                AppFormGridItem(
+                  fullWidth: true,
+                  child: TextFormField(
+                    controller: _emailController,
+                    decoration: const InputDecoration(
+                      labelText: 'Email *',
+                      hintText: 'customer@example.com',
+                      prefixIcon: Icon(Icons.email_outlined),
+                    ),
+                    keyboardType: TextInputType.emailAddress,
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Email is required';
+                      }
+                      if (!value.contains('@')) {
+                        return 'Invalid email';
+                      }
+                      return null;
+                    },
                   ),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() => _isActive = value);
-                  }
-                },
-              ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
-                  ),
-                  const SizedBox(width: 16),
-                  ElevatedButton.icon(
-                    onPressed: _isLoading ? null : _handleSubmit,
-                    icon: _isLoading
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            const AppFormSectionLabel('Address'),
+            AppFormGrid(
+              children: [
+                AppFormGridItem(
+                  fullWidth: true,
+                  child: apartmentsAsync.when(
+                    data: (apartments) {
+                      final activeApartments = apartments.where((a) => !a.isDeleted).toList();
+                      return DropdownButtonFormField<String>(
+                        value: _selectedApartmentId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Apartment *',
+                          hintText: 'Select apartment',
+                          prefixIcon: Icon(Icons.apartment_outlined),
+                        ),
+                        items: activeApartments.map((apartment) {
+                          return DropdownMenuItem<String>(
+                            value: apartment.id,
+                            child: Text(
+                              '${apartment.name} - ${apartment.location}',
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          )
-                        : const Icon(Icons.check),
-                    label: Text(_isLoading ? 'Updating...' : 'Update Customer'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green[700],
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 16,
-                      ),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            final apartment = activeApartments.firstWhere((a) => a.id == value);
+                            setState(() {
+                              _selectedApartmentId = value;
+                              _selectedApartmentName = apartment.name;
+                              _selectedHubId = apartment.hubId;
+                              _selectedHubName = apartment.hubName;
+                              _selectedBranchId = apartment.hubId;
+                              _selectedBranchName = apartment.hubName;
+                            });
+                          }
+                        },
+                        validator: (value) {
+                          if (value == null) {
+                            return 'Apartment is required';
+                          }
+                          return null;
+                        },
+                      );
+                    },
+                    loading: () => const Center(child: CircularProgressIndicator()),
+                    error: (error, stack) => Text(
+                      'Error loading apartments: $error',
+                      style: const TextStyle(color: AppColors.error),
                     ),
                   ),
-                ],
-              ),
-            ],
-          ),
+                ),
+                AppFormGridItem(
+                  fullWidth: true,
+                  child: TextFormField(
+                    controller: _addressController,
+                    decoration: const InputDecoration(
+                      labelText: 'Address *',
+                      hintText: 'Enter address',
+                      prefixIcon: Icon(Icons.location_on_outlined),
+                    ),
+                    maxLines: 2,
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Address is required';
+                      }
+                      return null;
+                    },
+                  ),
+                ),
+                DropdownButtonFormField<bool>(
+                  value: _isActive,
+                  decoration: const InputDecoration(
+                    labelText: 'Status *',
+                    prefixIcon: Icon(Icons.toggle_on_outlined),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: true,
+                      child: Text('Active'),
+                    ),
+                    DropdownMenuItem(
+                      value: false,
+                      child: Text('Inactive'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() => _isActive = value);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

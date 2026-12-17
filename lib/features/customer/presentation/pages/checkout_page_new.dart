@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/core/widgets/farmer_group_header.dart';
 import 'package:f2c/features/customer/models/order_model.dart';
 import 'package:f2c/features/customer/providers/schedule_cart_provider.dart';
@@ -8,7 +9,6 @@ import 'package:f2c/features/customer/providers/customer_providers.dart';
 import 'package:f2c/features/customer/services/bill_service.dart';
 import 'package:f2c/features/customer/models/schedule_cart_model.dart';
 import 'package:f2c/features/customer/models/cart_item_model.dart';
-import 'package:f2c/features/customer/models/order_model.dart';
 import 'package:intl/intl.dart';
 
 class CheckoutPageNew extends ConsumerStatefulWidget {
@@ -91,6 +91,11 @@ class _CheckoutPageNewState extends ConsumerState<CheckoutPageNew> {
 
   bool _isMobile(BuildContext context) => MediaQuery.of(context).size.width < 600;
 
+  /// Content width at which the summary moves into a sticky right column.
+  static const double _twoColumnMinWidth = 1024;
+  static const double _contentMaxWidth = 1240;
+  static const double _sidebarWidth = 380;
+
   @override
   Widget build(BuildContext context) {
     final carts = ref.watch(scheduleCartsProvider);
@@ -99,11 +104,9 @@ class _CheckoutPageNewState extends ConsumerState<CheckoutPageNew> {
       ..sort((a, b) => a.cutoffDateTime.compareTo(b.cutoffDateTime));
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Checkout'),
-        backgroundColor: const Color(0xFF4CAF50),
-        foregroundColor: Colors.white,
-        elevation: 0,
       ),
       body: customerAsync.when(
         data: (customer) {
@@ -116,53 +119,25 @@ class _CheckoutPageNewState extends ConsumerState<CheckoutPageNew> {
           }
 
           if (_isLoadingOrders) {
-            return const Center(child: CircularProgressIndicator());
+            return const AppLoadingState();
           }
 
           return _buildCheckoutContent(context, customer, modifiableCarts);
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const AppLoadingState(),
         error: (error, stack) => Center(child: Text('Error: $error')),
       ),
     );
   }
 
   Widget _buildEmptyCheckout() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.shopping_cart_outlined, size: 100, color: Colors.grey[400]),
-            const SizedBox(height: 16),
-            Text(
-              'No items to checkout',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-                color: Colors.grey[700],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'All items are past their cutoff time',
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey[600],
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4CAF50),
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Back to Shopping'),
-            ),
-          ],
-        ),
+    return AppEmptyState(
+      icon: Icons.shopping_cart_outlined,
+      title: 'No items to checkout',
+      message: 'All items are past their cutoff time',
+      action: ElevatedButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Back to Shopping'),
       ),
     );
   }
@@ -176,130 +151,125 @@ class _CheckoutPageNewState extends ConsumerState<CheckoutPageNew> {
 
     return Form(
       key: _formKey,
-      child: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.all(isMobile ? 16 : 24),
-              child: isMobile
-                  ? _buildMobileLayout(customer, carts)
-                  : _buildDesktopLayout(customer, carts),
-            ),
-          ),
-          _buildCheckoutFooter(carts),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= _twoColumnMinWidth) {
+            return _buildDesktopLayout(customer, carts);
+          }
+
+          return Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(isMobile ? 16 : 24),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 760),
+                      child: _buildMobileLayout(customer, carts),
+                    ),
+                  ),
+                ),
+              ),
+              _buildCheckoutFooter(carts),
+            ],
+          );
+        },
       ),
     );
   }
 
   Widget _buildMobileLayout(dynamic customer, List<ScheduleCartModel> carts) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildCustomerInfo(customer),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppSpacing.lg),
         _buildOrderSummary(carts),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppSpacing.lg),
         _buildDeliveryInstructions(),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppSpacing.lg),
         _buildPaymentMethod(),
       ],
     );
   }
 
   Widget _buildDesktopLayout(dynamic customer, List<ScheduleCartModel> carts) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          flex: 2,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildCustomerInfo(customer),
-              const SizedBox(height: 24),
-              _buildDeliveryInstructions(),
-              const SizedBox(height: 24),
-              _buildPaymentMethod(),
-            ],
-          ),
-        ),
-        const SizedBox(width: 24),
-        Expanded(
-          flex: 1,
-          child: _buildOrderSummary(carts),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCustomerInfo(dynamic customer) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _contentMaxWidth),
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF4CAF50).withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(
-                    Icons.person,
-                    color: Color(0xFF4CAF50),
-                    size: 24,
-                  ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(32, 24, 24, 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildCustomerInfo(customer),
+                    const SizedBox(height: AppSpacing.xl),
+                    _buildOrderSummary(carts),
+                    const SizedBox(height: AppSpacing.xl),
+                    _buildDeliveryInstructions(),
+                    const SizedBox(height: AppSpacing.xl),
+                    _buildPaymentMethod(),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                const Text(
-                  'Customer Information',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
+              ),
             ),
-            const Divider(height: 24),
-            _buildInfoRow(Icons.person_outline, 'Name', customer.name),
-            const SizedBox(height: 12),
-            _buildInfoRow(Icons.email_outlined, 'Email', customer.email),
-            const SizedBox(height: 12),
-            _buildInfoRow(Icons.phone_outlined, 'Phone', customer.phone),
-            if (customer.alternativePhone != null) ...[
-              const SizedBox(height: 12),
-              _buildInfoRow(Icons.phone_outlined, 'Alt Phone', customer.alternativePhone!),
-            ],
-            const SizedBox(height: 12),
-            _buildInfoRow(Icons.apartment, 'Apartment', customer.apartmentName),
-            const SizedBox(height: 12),
-            _buildInfoRow(Icons.location_on_outlined, 'Address', customer.address),
+            SizedBox(
+              width: _sidebarWidth + 32,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(0, 24, 32, 32),
+                child: _buildSidebarSummary(carts),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
+  Widget _buildCustomerInfo(dynamic customer) {
+    return AppSectionCard(
+      title: 'Customer Information',
+      icon: Icons.person_outline,
+      child: AppFormGrid(
+        minColumnWidth: 220,
+        runSpacing: AppSpacing.md,
+        children: [
+          _buildInfoRow(Icons.person_outline, 'Name', customer.name),
+          _buildInfoRow(Icons.email_outlined, 'Email', customer.email),
+          _buildInfoRow(Icons.phone_outlined, 'Phone', customer.phone),
+          if (customer.alternativePhone != null)
+            _buildInfoRow(Icons.phone_outlined, 'Alt Phone', customer.alternativePhone!),
+          _buildInfoRow(Icons.apartment_outlined, 'Apartment', customer.apartmentName),
+          AppFormGridItem(
+            fullWidth: true,
+            child: _buildInfoRow(Icons.location_on_outlined, 'Address', customer.address),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildInfoRow(IconData icon, String label, String value) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: Colors.grey[600]),
-        const SizedBox(width: 12),
+        Icon(icon, size: 20, color: AppColors.textTertiary),
+        const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 label,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 12,
-                  color: Colors.grey[600],
+                  color: AppColors.textTertiary,
                 ),
               ),
               const SizedBox(height: 2),
@@ -308,6 +278,7 @@ class _CheckoutPageNewState extends ConsumerState<CheckoutPageNew> {
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
+                  color: AppColors.textPrimary,
                 ),
               ),
             ],
@@ -318,52 +289,38 @@ class _CheckoutPageNewState extends ConsumerState<CheckoutPageNew> {
   }
 
   Widget _buildOrderSummary(List<ScheduleCartModel> carts) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF4CAF50).withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(
-                    Icons.receipt_long,
-                    color: Color(0xFF4CAF50),
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const Text(
-                  'Order Summary',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Each schedule will be processed as a separate order',
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey[600],
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-            const Divider(height: 24),
-            ...carts.map((cart) => _buildScheduleCartSummary(cart)),
+    return AppSectionCard(
+      title: 'Order Items',
+      subtitle: 'Each schedule will be processed as a separate order',
+      icon: Icons.shopping_basket_outlined,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < carts.length; i++) ...[
+            if (i > 0) const SizedBox(height: AppSpacing.lg),
+            _buildScheduleCartSummary(carts[i]),
           ],
-        ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildMetaLine(IconData icon, String text) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: AppColors.textTertiary),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -371,421 +328,483 @@ class _CheckoutPageNewState extends ConsumerState<CheckoutPageNew> {
     final existingOrders = _existingOrders[cart.scheduleId];
     final hasExistingOrder = existingOrders != null && existingOrders.isNotEmpty;
     final existingOrder = hasExistingOrder ? existingOrders.first : null;
+    final tone = hasExistingOrder ? AppTone.warning : AppTone.primary;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.surface,
+        borderRadius: AppRadius.lgAll,
         border: Border.all(
-          color: hasExistingOrder ? Colors.orange : const Color(0xFF4CAF50),
-          width: 2,
+          color: hasExistingOrder
+              ? AppColors.warning.withValues(alpha: 0.45)
+              : AppColors.border,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: (hasExistingOrder ? Colors.orange : const Color(0xFF4CAF50)).withOpacity(0.1),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: (hasExistingOrder ? Colors.orange : const Color(0xFF4CAF50)).withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  hasExistingOrder ? Icons.merge : Icons.calendar_today,
-                  size: 20,
-                  color: hasExistingOrder ? Colors.orange : const Color(0xFF4CAF50),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      cart.scheduleName,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      hasExistingOrder ? 'Merging with existing order' : 'New Order',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: hasExistingOrder ? Colors.orange[700] : Colors.grey[600],
-                        fontStyle: FontStyle.italic,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const Divider(height: 20),
-          Row(
-            children: [
-              Icon(Icons.local_shipping, size: 16, color: Colors.blue[700]),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Delivery: ${DateFormat('EEE, dd MMM yyyy').format(cart.deliveryDate)}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.blue[700],
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Icon(Icons.access_time, size: 16, color: Colors.orange[700]),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Time: ${cart.deliveryTime}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.orange[700],
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Icon(Icons.edit_calendar, size: 16, color: Colors.green[700]),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Editable until: ${DateFormat('dd MMM, hh:mm a').format(cart.cutoffDateTime)}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.green[700],
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const Divider(height: 20),
-          
-          // Show existing order items if merging
-          if (hasExistingOrder && existingOrder != null) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.orange[50],
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.orange[200] ?? Colors.orange),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.history, size: 16, color: Colors.orange[700]),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Existing Order Items',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.orange[900],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  ...buildFarmerGroupedWidgets(
-                    existingOrder.items,
-                    farmerIdOf: (item) => item.farmerId,
-                    farmerNameOf: (item) => item.farmerName,
-                    itemBuilder: (item, _) =>
-                        _buildExistingItemRow(item, cart),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
-          
-          // New cart items
           Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.green[50],
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.green[200] ?? Colors.green),
+            padding: EdgeInsets.all(
+              _isMobile(context) ? AppSpacing.md : AppSpacing.lg,
             ),
+            color: AppColors.surfaceMuted,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Icon(Icons.add_shopping_cart, size: 16, color: Colors.green[700]),
-                    const SizedBox(width: 8),
-                    Text(
-                      hasExistingOrder ? 'New Items to Add' : 'Cart Items',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.green[900],
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: tone.background,
+                        borderRadius: AppRadius.mdAll,
+                      ),
+                      child: Icon(
+                        hasExistingOrder ? Icons.merge : Icons.calendar_today_outlined,
+                        size: 18,
+                        color: tone.foreground,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            cart.scheduleName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          AppStatusBadge(
+                            label: hasExistingOrder ? 'Merging with existing order' : 'New Order',
+                            tone: hasExistingOrder ? AppTone.warning : AppTone.success,
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
+                Wrap(
+                  spacing: AppSpacing.lg,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    _buildMetaLine(
+                      Icons.local_shipping_outlined,
+                      'Delivery: ${DateFormat('EEE, dd MMM yyyy').format(cart.deliveryDate)}',
+                    ),
+                    _buildMetaLine(
+                      Icons.access_time,
+                      'Time: ${cart.deliveryTime}',
+                    ),
+                    _buildMetaLine(
+                      Icons.edit_calendar_outlined,
+                      'Editable until: ${DateFormat('dd MMM, hh:mm a').format(cart.cutoffDateTime)}',
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const Divider(),
+          Padding(
+            padding: EdgeInsets.all(
+              _isMobile(context) ? AppSpacing.md : AppSpacing.lg,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Show existing order items if merging
+                if (hasExistingOrder && existingOrder != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: AppColors.warningSoft.withValues(alpha: 0.5),
+                      borderRadius: AppRadius.mdAll,
+                      border: Border.all(
+                        color: AppColors.warning.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.history, size: 16, color: AppColors.warning),
+                            SizedBox(width: 8),
+                            Text(
+                              'Existing Order Items',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        ...buildFarmerGroupedWidgets(
+                          existingOrder.items,
+                          farmerIdOf: (item) => item.farmerId,
+                          farmerNameOf: (item) => item.farmerName,
+                          itemBuilder: (item, _) =>
+                              _buildExistingItemRow(item, cart),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                ],
+
+                // New cart items
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.add_shopping_cart,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      hasExistingOrder ? 'New Items to Add' : 'Cart Items',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
                 ...buildFarmerGroupedWidgets(
                   cart.items.values,
                   farmerIdOf: (item) => item.farmerId,
                   farmerNameOf: (item) => item.farmerName,
                   itemBuilder: (item, _) => _buildCartItemRow(item, cart),
                 ),
+                const SizedBox(height: AppSpacing.sm),
+                const Divider(),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Order Total',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          if (hasExistingOrder && existingOrder != null)
+                            Text(
+                              'Existing: ₹${existingOrder.totalAmount.toStringAsFixed(2)}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textTertiary,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '₹${cart.totalAmount.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 18,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        if (hasExistingOrder && existingOrder != null)
+                          Text(
+                            'Merged: ₹${(existingOrder.totalAmount + cart.totalAmount).toStringAsFixed(2)}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.warning,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
-          const Divider(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Order Total',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  if (hasExistingOrder && existingOrder != null)
-                    Text(
-                      'Existing: ₹${existingOrder.totalAmount.toStringAsFixed(2)}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey[600],
-                      ),
-                    ),
-                ],
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '₹${cart.totalAmount.toStringAsFixed(2)}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 20,
-                      color: Color(0xFF4CAF50),
-                    ),
-                  ),
-                  if (hasExistingOrder && existingOrder != null)
-                    Text(
-                      'Merged: ₹${(existingOrder.totalAmount + cart.totalAmount).toStringAsFixed(2)}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.orange[700],
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildStepperButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+    Color? color,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      icon: Icon(icon, size: 18),
+      color: color ?? AppColors.textSecondary,
+      onPressed: onPressed,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+      style: const ButtonStyle(
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
     );
   }
 
   Widget _buildCartItemRow(CartItemModel item, ScheduleCartModel cart) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(8),
+    final isMobile = _isMobile(context);
+
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          item.productName,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: AppColors.textPrimary,
+          ),
+          overflow: TextOverflow.ellipsis,
+          maxLines: 2,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          '${item.formattedQuantity} × ₹${item.price.toStringAsFixed(2)}',
+          style: const TextStyle(
+            fontSize: 12,
+            color: AppColors.textTertiary,
+          ),
+        ),
+      ],
+    );
+
+    final stepper = Container(
       decoration: BoxDecoration(
-        color: Colors.grey[50],
-        borderRadius: BorderRadius.circular(8),
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.borderStrong),
+        borderRadius: AppRadius.mdAll,
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            flex: 3,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.productName,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 2,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${item.formattedQuantity} × ₹${item.price.toStringAsFixed(2)}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.grey[600],
-                  ),
-                ),
-              ],
+          _buildStepperButton(
+            icon: Icons.remove,
+            tooltip: 'Decrease',
+            onPressed: () {
+              ref.read(scheduleCartsProvider.notifier).decrementQuantity(cart.scheduleId, item.productId);
+            },
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 32),
+            child: Text(
+              item.formattedQuantity,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
-          const SizedBox(width: 8),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.remove_circle_outline, size: 20),
-                color: Colors.red,
-                onPressed: () {
-                  ref.read(scheduleCartsProvider.notifier).decrementQuantity(cart.scheduleId, item.productId);
-                },
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  item.formattedQuantity,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.add_circle_outline, size: 20),
-                color: const Color(0xFF4CAF50),
-                onPressed: () {
-                  ref.read(scheduleCartsProvider.notifier).incrementQuantity(cart.scheduleId, item.productId);
-                },
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-              ),
-              const SizedBox(width: 4),
-              IconButton(
-                icon: const Icon(Icons.delete_outline, size: 20),
-                color: Colors.grey[600],
-                onPressed: () {
-                  ref.read(scheduleCartsProvider.notifier).removeItem(cart.scheduleId, item.productId);
-                },
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-              ),
-            ],
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '₹${item.totalPrice.toStringAsFixed(2)}',
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF4CAF50),
-            ),
+          _buildStepperButton(
+            icon: Icons.add,
+            tooltip: 'Increase',
+            color: AppColors.primary,
+            onPressed: () {
+              ref.read(scheduleCartsProvider.notifier).incrementQuantity(cart.scheduleId, item.productId);
+            },
           ),
         ],
       ),
     );
+
+    final deleteButton = IconButton(
+      tooltip: 'Remove',
+      icon: const Icon(Icons.delete_outline, size: 20),
+      color: AppColors.textTertiary,
+      onPressed: () {
+        ref.read(scheduleCartsProvider.notifier).removeItem(cart.scheduleId, item.productId);
+      },
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+    );
+
+    final total = Text(
+      '₹${item.totalPrice.toStringAsFixed(2)}',
+      style: const TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        color: AppColors.textPrimary,
+      ),
+    );
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: isMobile
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: info),
+                    const SizedBox(width: AppSpacing.sm),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: total,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: stepper,
+                      ),
+                    ),
+                    const Spacer(),
+                    deleteButton,
+                  ],
+                ),
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: info),
+                const SizedBox(width: AppSpacing.md),
+                stepper,
+                const SizedBox(width: AppSpacing.md),
+                SizedBox(
+                  width: 88,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: total,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                deleteButton,
+              ],
+            ),
+    );
   }
 
   Widget _buildExistingItemRow(OrderItem item, ScheduleCartModel cart) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.orange[200] ?? Colors.orange),
+    final isMobile = _isMobile(context);
+
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          item.productName,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: AppColors.textPrimary,
+          ),
+          overflow: TextOverflow.ellipsis,
+          maxLines: 2,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          '${item.formattedQuantity} × ₹${item.price.toStringAsFixed(2)}',
+          style: const TextStyle(
+            fontSize: 12,
+            color: AppColors.textTertiary,
+          ),
+        ),
+      ],
+    );
+
+    final controls = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          icon: const Icon(Icons.remove_circle_outline, size: 20),
+          color: AppColors.warning,
+          onPressed: () {
+            _showRemoveExistingItemDialog(item, cart);
+          },
+          tooltip: 'Remove from existing order',
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+        ),
+        const SizedBox(width: 4),
+        AppStatusBadge(
+          label: item.formattedQuantity,
+          tone: AppTone.warning,
+          dot: false,
+        ),
+      ],
+    );
+
+    final total = Text(
+      '₹${item.totalPrice.toStringAsFixed(2)}',
+      style: const TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        color: AppColors.textPrimary,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            flex: 3,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    );
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
+      ),
+      child: isMobile
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  item.productName,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 2,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: info),
+                    const SizedBox(width: AppSpacing.sm),
+                    total,
+                  ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '${item.formattedQuantity} × ₹${item.price.toStringAsFixed(2)}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.grey[600],
-                  ),
-                ),
+                const SizedBox(height: AppSpacing.xs),
+                Align(alignment: Alignment.centerLeft, child: controls),
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: info),
+                const SizedBox(width: AppSpacing.sm),
+                controls,
+                const SizedBox(width: AppSpacing.md),
+                total,
               ],
             ),
-          ),
-          const SizedBox(width: 8),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.remove_circle_outline, size: 20),
-                color: Colors.orange[700],
-                onPressed: () {
-                  _showRemoveExistingItemDialog(item, cart);
-                },
-                tooltip: 'Remove from existing order',
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.orange[100],
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  item.formattedQuantity,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.orange[900],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '₹${item.totalPrice.toStringAsFixed(2)}',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: Colors.orange[700],
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -874,107 +893,42 @@ class _CheckoutPageNewState extends ConsumerState<CheckoutPageNew> {
 
 
   Widget _buildDeliveryInstructions() {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF4CAF50).withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(
-                    Icons.note_alt_outlined,
-                    color: Color(0xFF4CAF50),
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const Text(
-                  'Delivery Instructions',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _deliveryInstructionsController,
-              maxLines: 3,
-              decoration: InputDecoration(
-                hintText: 'Add any special instructions for delivery (optional)',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                filled: true,
-                fillColor: Colors.grey[50],
-              ),
-            ),
-          ],
+    return AppSectionCard(
+      title: 'Delivery Instructions',
+      icon: Icons.note_alt_outlined,
+      child: TextFormField(
+        controller: _deliveryInstructionsController,
+        maxLines: 3,
+        decoration: const InputDecoration(
+          hintText: 'Add any special instructions for delivery (optional)',
         ),
       ),
     );
   }
 
   Widget _buildPaymentMethod() {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF4CAF50).withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(
-                    Icons.payment,
-                    color: Color(0xFF4CAF50),
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const Text(
-                  'Payment Method',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _buildPaymentOption(
-              'cash_on_delivery',
-              'Cash on Delivery',
-              Icons.money,
-              'Pay when you receive your order',
-            ),
-            const SizedBox(height: 12),
-            _buildPaymentOption(
-              'online',
-              'Online Payment',
-              Icons.credit_card,
-              'Pay now using UPI, Card, or Net Banking',
-              isComingSoon: true,
-            ),
-          ],
-        ),
+    return AppSectionCard(
+      title: 'Payment Method',
+      icon: Icons.payment_outlined,
+      child: AppFormGrid(
+        minColumnWidth: 260,
+        spacing: AppSpacing.md,
+        runSpacing: AppSpacing.md,
+        children: [
+          _buildPaymentOption(
+            'cash_on_delivery',
+            'Cash on Delivery',
+            Icons.payments_outlined,
+            'Pay when you receive your order',
+          ),
+          _buildPaymentOption(
+            'online',
+            'Online Payment',
+            Icons.credit_card,
+            'Pay now using UPI, Card, or Net Banking',
+            isComingSoon: true,
+          ),
+        ],
       ),
     );
   }
@@ -988,190 +942,318 @@ class _CheckoutPageNewState extends ConsumerState<CheckoutPageNew> {
   }) {
     final isSelected = _paymentMethod == value;
 
-    return InkWell(
-      onTap: isComingSoon ? null : () => setState(() => _paymentMethod = value),
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: isSelected ? const Color(0xFF4CAF50) : Colors.grey[300]!,
-            width: isSelected ? 2 : 1,
-          ),
-          borderRadius: BorderRadius.circular(8),
-          color: isSelected
-              ? const Color(0xFF4CAF50).withOpacity(0.05)
-              : isComingSoon
-                  ? Colors.grey[100]
-                  : Colors.white,
+    return Material(
+      color: isSelected
+          ? AppColors.primarySubtle
+          : isComingSoon
+              ? AppColors.surfaceMuted
+              : AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.mdAll,
+        side: BorderSide(
+          color: isSelected ? AppColors.primary : AppColors.border,
+          width: isSelected ? 1.5 : 1,
         ),
-        child: Row(
-          children: [
-            Radio<String>(
-              value: value,
-              groupValue: _paymentMethod,
-              onChanged: isComingSoon ? null : (val) => setState(() => _paymentMethod = val!),
-              activeColor: const Color(0xFF4CAF50),
-            ),
-            const SizedBox(width: 12),
-            Icon(
-              icon,
-              color: isComingSoon
-                  ? Colors.grey
-                  : isSelected
-                      ? const Color(0xFF4CAF50)
-                      : Colors.grey[700],
-              size: 28,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: isComingSoon ? null : () => setState(() => _paymentMethod = value),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 12, 12, 12),
+          child: Row(
+            children: [
+              Radio<String>(
+                value: value,
+                groupValue: _paymentMethod,
+                onChanged: isComingSoon ? null : (val) => setState(() => _paymentMethod = val!),
+                activeColor: AppColors.primary,
+              ),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: isComingSoon
+                      ? AppColors.neutralSoft
+                      : isSelected
+                          ? AppColors.primarySoft
+                          : AppColors.neutralSoft,
+                  borderRadius: AppRadius.mdAll,
+                ),
+                child: Icon(
+                  icon,
+                  color: isComingSoon
+                      ? AppColors.textMuted
+                      : isSelected
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
                           title,
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: isComingSoon ? Colors.grey : Colors.black87,
+                            color: isComingSoon
+                                ? AppColors.textMuted
+                                : AppColors.textPrimary,
                           ),
                         ),
-                      ),
-                      if (isComingSoon) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.orange[100],
-                            borderRadius: BorderRadius.circular(4),
+                        if (isComingSoon)
+                          const AppStatusBadge(
+                            label: 'Coming Soon',
+                            tone: AppTone.warning,
+                            dot: false,
                           ),
-                          child: Text(
-                            'Coming Soon',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.orange[900],
-                            ),
-                          ),
-                        ),
                       ],
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey[600],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildCheckoutFooter(List<ScheduleCartModel> carts) {
+  /// "N separate order(s) will be created" note shown next to Place Orders.
+  Widget _buildOrdersNote(List<ScheduleCartModel> carts) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
       decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
+        color: AppColors.infoSoft.withValues(alpha: 0.6),
+        borderRadius: AppRadius.mdAll,
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.info_outline, size: 18, color: AppColors.info),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              '${carts.length} separate order${carts.length > 1 ? 's' : ''} will be created',
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
         ],
       ),
-      child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.blue[50],
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.blue[200]!),
-              ),
-              child: Row(
+    );
+  }
+
+  Widget _buildPlaceOrderButton(List<ScheduleCartModel> carts) {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton(
+        onPressed: _isProcessing ? null : () => _placeOrder(carts),
+        style: ElevatedButton.styleFrom(
+          minimumSize: const Size.fromHeight(50),
+        ),
+        child: _isProcessing
+            ? const SizedBox(
+                height: 22,
+                width: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                ),
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.info_outline, size: 20, color: Colors.blue[700]),
-                  const SizedBox(width: 12),
-                  Expanded(
+                  const Text(
+                    'Place Orders',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
                     child: Text(
-                      '${carts.length} separate order${carts.length > 1 ? 's' : ''} will be created',
-                      style: TextStyle(
+                      '${carts.length}',
+                      style: const TextStyle(
                         fontSize: 13,
-                        color: Colors.blue[900],
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _isProcessing ? null : () => _placeOrder(carts),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4CAF50),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 18),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  elevation: 2,
-                ),
-                child: _isProcessing
-                    ? const SizedBox(
-                        height: 24,
-                        width: 24,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                        ),
-                      )
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text(
-                            'Place Orders',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              '${carts.length}',
+      ),
+    );
+  }
+
+  /// Desktop: sticky summary column with the Place Orders action.
+  Widget _buildSidebarSummary(List<ScheduleCartModel> carts) {
+    final cartTotal = carts.fold<double>(
+      0,
+      (total, cart) => total + cart.totalAmount,
+    );
+
+    return AppSectionCard(
+      title: 'Order Summary',
+      icon: Icons.receipt_long_outlined,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final cart in carts) ...[
+            Builder(
+              builder: (context) {
+                final existingOrders = _existingOrders[cart.scheduleId];
+                final hasExistingOrder =
+                    existingOrders != null && existingOrders.isNotEmpty;
+                final existingOrder =
+                    hasExistingOrder ? existingOrders.first : null;
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              cart.scheduleName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textPrimary,
                               ),
                             ),
+                            const SizedBox(height: 2),
+                            Text(
+                              hasExistingOrder
+                                  ? 'Merging with existing order'
+                                  : 'New Order',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: hasExistingOrder
+                                    ? AppColors.warning
+                                    : AppColors.textTertiary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            '₹${cart.totalAmount.toStringAsFixed(2)}',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
                           ),
+                          if (hasExistingOrder && existingOrder != null)
+                            Text(
+                              'Merged: ₹${(existingOrder.totalAmount + cart.totalAmount).toStringAsFixed(2)}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.warning,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                         ],
                       ),
-              ),
+                    ],
+                  ),
+                );
+              },
             ),
           ],
+          const Divider(),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Cart Total',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              Text(
+                '₹${cartTotal.toStringAsFixed(2)}',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          _buildOrdersNote(carts),
+          const SizedBox(height: AppSpacing.md),
+          _buildPlaceOrderButton(carts),
+        ],
+      ),
+    );
+  }
+
+  /// Phone / tablet: Place Orders pinned to the bottom of the screen.
+  Widget _buildCheckoutFooter(List<ScheduleCartModel> carts) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
+        boxShadow: AppShadows.md,
+      ),
+      child: SafeArea(
+        top: false,
+        child: Align(
+          alignment: Alignment.topCenter,
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildOrdersNote(carts),
+                  const SizedBox(height: AppSpacing.md),
+                  _buildPlaceOrderButton(carts),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

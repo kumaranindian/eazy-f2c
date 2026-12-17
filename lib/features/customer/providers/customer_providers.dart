@@ -30,7 +30,12 @@ final currentCustomerProvider =
         return CustomerModel.fromFirestore(snapshot.docs.first);
       });
     },
-    loading: () => Stream.value(null),
+    // While the signed-in user is still loading we don't know who the
+    // customer is yet. Emitting `null` here would read as "no customer
+    // profile" and the dashboard would flash "Customer profile not found"
+    // right after login. An empty stream keeps this provider in its loading
+    // state until `currentUserProvider` resolves and rebuilds it.
+    loading: () => const Stream<CustomerModel?>.empty(),
     error: (_, __) => Stream.value(null),
   );
 });

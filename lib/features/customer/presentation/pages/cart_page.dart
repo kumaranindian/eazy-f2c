@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/core/widgets/farmer_group_header.dart';
 import 'package:f2c/core/utils/image_url_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,11 @@ import 'package:f2c/features/customer/presentation/pages/checkout_page_new.dart'
 class CartPage extends ConsumerWidget {
   const CartPage({super.key});
 
+  /// Content width at which the order summary moves into a right column.
+  static const double _twoColumnMinWidth = 960;
+  static const double _contentMaxWidth = 1240;
+  static const double _summaryWidth = 360;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final carts = ref.watch(scheduleCartsProvider);
@@ -18,63 +24,87 @@ class CartPage extends ConsumerWidget {
       ..sort((a, b) => a.cutoffDateTime.compareTo(b.cutoffDateTime));
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('My Cart'),
-        backgroundColor: const Color(0xFF4CAF50),
-        foregroundColor: Colors.white,
       ),
       body: sortedCarts.isEmpty
           ? _buildEmptyCart(context)
-          : Column(
-              children: [
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: sortedCarts.length,
-                    itemBuilder: (context, index) {
-                      return _buildScheduleCartAccordion(
-                        context,
-                        ref,
-                        sortedCarts[index],
-                      );
-                    },
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                final twoColumn = constraints.maxWidth >= _twoColumnMinWidth;
+                final isPhone = constraints.maxWidth < 600;
+                final padding = isPhone ? 16.0 : 24.0;
+
+                final itemsList = ListView.builder(
+                  padding: EdgeInsets.fromLTRB(
+                    padding,
+                    padding,
+                    twoColumn ? 0 : padding,
+                    padding,
                   ),
-                ),
-                _buildCheckoutSummary(context, ref, sortedCarts),
-              ],
+                  itemCount: sortedCarts.length,
+                  itemBuilder: (context, index) {
+                    return _buildScheduleCartAccordion(
+                      context,
+                      ref,
+                      sortedCarts[index],
+                      isPhone,
+                    );
+                  },
+                );
+
+                if (!twoColumn) {
+                  return Column(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 760),
+                            child: itemsList,
+                          ),
+                        ),
+                      ),
+                      _buildCheckoutSummary(context, ref, sortedCarts),
+                    ],
+                  );
+                }
+
+                return Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints:
+                        const BoxConstraints(maxWidth: _contentMaxWidth),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: itemsList),
+                        SizedBox(
+                          width: _summaryWidth + padding * 2,
+                          child: SingleChildScrollView(
+                            padding: EdgeInsets.all(padding),
+                            child: _buildSummaryCard(
+                              context,
+                              ref,
+                              sortedCarts,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
     );
   }
 
   Widget _buildEmptyCart(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.shopping_cart_outlined,
-            size: 100,
-            color: Colors.grey[400],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Your cart is empty',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: Colors.grey[700],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Add products from schedules to get started',
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey[600],
-            ),
-          ),
-        ],
-      ),
+    return const AppEmptyState(
+      icon: Icons.shopping_cart_outlined,
+      title: 'Your cart is empty',
+      message: 'Add products from schedules to get started',
     );
   }
 
@@ -82,38 +112,50 @@ class CartPage extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     ScheduleCartModel cart,
+    bool isPhone,
   ) {
     final isPastCutoff = cart.isPastCutoff;
     final canModify = cart.canModify;
+    final theme = Theme.of(context);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: isPastCutoff ? Colors.red.shade200 : Colors.grey.shade300,
-          width: isPastCutoff ? 2 : 1,
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(
+          color: isPastCutoff
+              ? AppColors.error.withValues(alpha: 0.4)
+              : AppColors.border,
         ),
+        boxShadow: AppShadows.sm,
       ),
+      clipBehavior: Clip.antiAlias,
       child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        data: theme.copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           initiallyExpanded: !isPastCutoff,
-          tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          childrenPadding: const EdgeInsets.all(16),
+          tilePadding: EdgeInsets.symmetric(
+            horizontal: isPhone ? 12 : 16,
+            vertical: 8,
+          ),
+          childrenPadding: EdgeInsets.fromLTRB(
+            isPhone ? 12 : 16,
+            0,
+            isPhone ? 12 : 16,
+            isPhone ? 12 : 16,
+          ),
           leading: Container(
-            padding: const EdgeInsets.all(8),
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
-              color: isPastCutoff
-                  ? Colors.red.shade50
-                  : const Color(0xFF4CAF50).withOpacity(0.1),
-              borderRadius: BorderRadius.circular(8),
+              color: isPastCutoff ? AppColors.errorSoft : AppColors.primarySoft,
+              borderRadius: AppRadius.mdAll,
             ),
             child: Icon(
-              isPastCutoff ? Icons.lock_clock : Icons.calendar_today,
-              color: isPastCutoff ? Colors.red : const Color(0xFF4CAF50),
-              size: 24,
+              isPastCutoff ? Icons.lock_clock : Icons.calendar_today_outlined,
+              color: isPastCutoff ? AppColors.error : AppColors.primary,
+              size: 20,
             ),
           ),
           title: Column(
@@ -121,69 +163,66 @@ class CartPage extends ConsumerWidget {
             children: [
               Text(
                 cart.scheduleName,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium,
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Row(
                 children: [
-                  Icon(Icons.location_on, size: 14, color: Colors.grey[600]),
+                  const Icon(
+                    Icons.location_on_outlined,
+                    size: 14,
+                    color: AppColors.textTertiary,
+                  ),
                   const SizedBox(width: 4),
-                  Text(
-                    cart.hubName,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey[600],
+                  Expanded(
+                    child: Text(
+                      cart.hubName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textTertiary,
+                      ),
                     ),
                   ),
                 ],
               ),
             ],
           ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 8),
-              _buildInfoRow(
-                Icons.local_shipping,
-                'Delivery: ${DateFormat('EEE, dd MMM').format(cart.deliveryDate)}',
-                Colors.blue,
-              ),
-              const SizedBox(height: 4),
-              _buildInfoRow(
-                Icons.access_time,
-                cart.deliveryTime,
-                Colors.orange,
-              ),
-              const SizedBox(height: 4),
-              _buildInfoRow(
-                isPastCutoff ? Icons.lock : Icons.shopping_bag,
-                isPastCutoff
-                    ? 'Cutoff passed - Cannot modify'
-                    : 'Order by: ${DateFormat('EEE, dd MMM HH:mm').format(cart.cutoffDateTime)}',
-                isPastCutoff ? Colors.red : Colors.green,
-              ),
-              if (!isPastCutoff) ...[
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.orange.shade50,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    '⏱️ ${cart.formattedTimeRemaining}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.orange.shade700,
-                    ),
-                  ),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: Wrap(
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _buildInfoRow(
+                  Icons.local_shipping_outlined,
+                  'Delivery: ${DateFormat('EEE, dd MMM').format(cart.deliveryDate)}',
+                  AppColors.textSecondary,
                 ),
+                _buildInfoRow(
+                  Icons.access_time,
+                  cart.deliveryTime,
+                  AppColors.textSecondary,
+                ),
+                _buildInfoRow(
+                  isPastCutoff ? Icons.lock : Icons.shopping_bag_outlined,
+                  isPastCutoff
+                      ? 'Cutoff passed - Cannot modify'
+                      : 'Order by: ${DateFormat('EEE, dd MMM HH:mm').format(cart.cutoffDateTime)}',
+                  isPastCutoff ? AppColors.error : AppColors.textSecondary,
+                ),
+                if (!isPastCutoff)
+                  AppStatusBadge(
+                    label: cart.formattedTimeRemaining,
+                    tone: AppTone.warning,
+                    icon: Icons.timer_outlined,
+                  ),
               ],
-            ],
+            ),
           ),
           trailing: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -191,22 +230,24 @@ class CartPage extends ConsumerWidget {
             children: [
               Text(
                 '₹${cart.totalAmount.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF4CAF50),
+                style: TextStyle(
+                  fontSize: isPhone ? 15 : 17,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
                 ),
               ),
               Text(
                 '${cart.itemCount} item${cart.itemCount > 1 ? 's' : ''}',
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 12,
-                  color: Colors.grey[600],
+                  color: AppColors.textTertiary,
                 ),
               ),
             ],
           ),
           children: [
+            const Divider(),
+            const SizedBox(height: AppSpacing.md),
             ...buildFarmerGroupedWidgets(
               cart.items.values,
               farmerIdOf: (item) => item.farmerId,
@@ -217,24 +258,24 @@ class CartPage extends ConsumerWidget {
                 cart.scheduleId,
                 item,
                 canModify,
+                isPhone,
               ),
             ),
             if (canModify) ...[
               const Divider(),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton.icon(
-                    onPressed: () {
-                      _showClearCartDialog(context, ref, cart.scheduleId);
-                    },
-                    icon: const Icon(Icons.delete_outline, color: Colors.red),
-                    label: const Text(
-                      'Clear Cart',
-                      style: TextStyle(color: Colors.red),
-                    ),
+              const SizedBox(height: AppSpacing.xs),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () {
+                    _showClearCartDialog(context, ref, cart.scheduleId);
+                  },
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.error,
                   ),
-                ],
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: const Text('Clear Cart'),
+                ),
               ),
             ],
           ],
@@ -245,6 +286,7 @@ class CartPage extends ConsumerWidget {
 
   Widget _buildInfoRow(IconData icon, String text, Color color) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: 14, color: color),
         const SizedBox(width: 4),
@@ -262,179 +304,363 @@ class CartPage extends ConsumerWidget {
     );
   }
 
-  Widget _buildCartItem(
-    BuildContext context,
+  Widget _buildQuantityStepper(
     WidgetRef ref,
     String scheduleId,
     CartItemModel item,
-    bool canModify,
   ) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.grey[50],
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey[200]!),
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.borderStrong),
+        borderRadius: AppRadius.mdAll,
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Product Image
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Image.network(
-              ImageUrlHelper.getSafeImageUrl(item.imageUrl),
-              width: 60,
-              height: 60,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  width: 60,
-                  height: 60,
-                  color: Colors.grey[300],
-                  child: Icon(Icons.image, color: Colors.grey[600]),
-                );
-              },
+          IconButton(
+            tooltip: 'Decrease',
+            icon: const Icon(Icons.remove, size: 18),
+            onPressed: () {
+              ref
+                  .read(scheduleCartsProvider.notifier)
+                  .decrementQuantity(scheduleId, item.productId);
+            },
+            padding: const EdgeInsets.all(4),
+            constraints: const BoxConstraints(
+              minWidth: 36,
+              minHeight: 36,
+            ),
+            style: const ButtonStyle(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
           ),
-          const SizedBox(width: 12),
-          // Product Details
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.productName,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '₹${item.price.toStringAsFixed(2)} / ${item.unit}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey[600],
-                  ),
-                ),
-                if (item.farmerName != null) ...[
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Icon(Icons.agriculture, size: 12, color: Colors.green[700]),
-                      const SizedBox(width: 4),
-                      Text(
-                        item.farmerName!,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.green[700],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          // Quantity Controls
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              if (canModify)
-                Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey[300]!),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.remove, size: 18),
-                        onPressed: () {
-                          ref
-                              .read(scheduleCartsProvider.notifier)
-                              .decrementQuantity(scheduleId, item.productId);
-                        },
-                        padding: const EdgeInsets.all(4),
-                        constraints: const BoxConstraints(
-                          minWidth: 32,
-                          minHeight: 32,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Text(
-                          item.formattedQuantity,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.add, size: 18),
-                        onPressed: () {
-                          ref
-                              .read(scheduleCartsProvider.notifier)
-                              .incrementQuantity(scheduleId, item.productId);
-                        },
-                        padding: const EdgeInsets.all(4),
-                        constraints: const BoxConstraints(
-                          minWidth: 32,
-                          minHeight: 32,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                Text(
-                  item.formattedQuantity,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                ),
-              const SizedBox(height: 4),
-              Text(
-                '₹${item.totalPrice.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  color: Color(0xFF4CAF50),
-                ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 36),
+            child: Text(
+              item.formattedQuantity,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+                color: AppColors.textPrimary,
               ),
-              if (canModify) ...[
-                const SizedBox(height: 4),
-                TextButton(
-                  onPressed: () {
-                    ref
-                        .read(scheduleCartsProvider.notifier)
-                        .removeItem(scheduleId, item.productId);
-                  },
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 0),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: const Text(
-                    'Remove',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.red,
-                    ),
-                  ),
-                ),
-              ],
-            ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Increase',
+            icon: const Icon(Icons.add, size: 18, color: AppColors.primary),
+            onPressed: () {
+              ref
+                  .read(scheduleCartsProvider.notifier)
+                  .incrementQuantity(scheduleId, item.productId);
+            },
+            padding: const EdgeInsets.all(4),
+            constraints: const BoxConstraints(
+              minWidth: 36,
+              minHeight: 36,
+            ),
+            style: const ButtonStyle(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
           ),
         ],
       ),
     );
   }
 
+  Widget _buildCartItem(
+    BuildContext context,
+    WidgetRef ref,
+    String scheduleId,
+    CartItemModel item,
+    bool canModify,
+    bool isPhone,
+  ) {
+    final imageSize = isPhone ? 56.0 : 64.0;
+
+    final image = ClipRRect(
+      borderRadius: AppRadius.mdAll,
+      child: Image.network(
+        ImageUrlHelper.getSafeImageUrl(item.imageUrl),
+        width: imageSize,
+        height: imageSize,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          return Container(
+            width: imageSize,
+            height: imageSize,
+            color: AppColors.neutralSoft,
+            child: const Icon(Icons.image_outlined, color: AppColors.textMuted),
+          );
+        },
+      ),
+    );
+
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          item.productName,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '₹${item.price.toStringAsFixed(2)} / ${item.unit}',
+          style: const TextStyle(
+            fontSize: 12,
+            color: AppColors.textTertiary,
+          ),
+        ),
+        if (item.farmerName != null) ...[
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              const Icon(
+                Icons.agriculture,
+                size: 12,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  item.farmerName!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+
+    final quantity = canModify
+        ? _buildQuantityStepper(ref, scheduleId, item)
+        : Text(
+            item.formattedQuantity,
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+              color: AppColors.textPrimary,
+            ),
+          );
+
+    final lineTotal = Text(
+      '₹${item.totalPrice.toStringAsFixed(2)}',
+      style: const TextStyle(
+        fontWeight: FontWeight.w700,
+        fontSize: 15,
+        color: AppColors.textPrimary,
+      ),
+    );
+
+    final removeButton = IconButton(
+      tooltip: 'Remove',
+      onPressed: () {
+        ref
+            .read(scheduleCartsProvider.notifier)
+            .removeItem(scheduleId, item.productId);
+      },
+      icon: const Icon(Icons.delete_outline, size: 20),
+      color: AppColors.error,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+    );
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: isPhone
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    image,
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(child: details),
+                    if (canModify) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      removeButton,
+                    ],
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    quantity,
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: lineTotal,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                image,
+                const SizedBox(width: AppSpacing.md),
+                Expanded(child: details),
+                const SizedBox(width: AppSpacing.md),
+                quantity,
+                const SizedBox(width: AppSpacing.lg),
+                SizedBox(
+                  width: 96,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: lineTotal,
+                  ),
+                ),
+                if (canModify) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  removeButton,
+                ],
+              ],
+            ),
+    );
+  }
+
+  /// Desktop: the order summary card in the right column.
+  Widget _buildSummaryCard(
+    BuildContext context,
+    WidgetRef ref,
+    List<ScheduleCartModel> carts,
+  ) {
+    final totalAmount = ref.watch(cartTotalProvider);
+    final modifiableCarts = carts.where((cart) => cart.canModify).toList();
+    final theme = Theme.of(context);
+
+    return AppSectionCard(
+      title: 'Order Summary',
+      icon: Icons.receipt_long_outlined,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final cart in carts)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          cart.scheduleName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          cart.isPastCutoff
+                              ? 'Cutoff passed - Cannot modify'
+                              : '${cart.itemCount} item${cart.itemCount > 1 ? 's' : ''}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: cart.isPastCutoff
+                                ? AppColors.error
+                                : AppColors.textTertiary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Text(
+                    '₹${cart.totalAmount.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const Divider(),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Total Amount',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              Text(
+                '₹${totalAmount.toStringAsFixed(2)}',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          _buildCheckoutButton(context, ref, modifiableCarts),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCheckoutButton(
+    BuildContext context,
+    WidgetRef ref,
+    List<ScheduleCartModel> modifiableCarts,
+  ) {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton(
+        onPressed: modifiableCarts.isEmpty
+            ? null
+            : () {
+                _proceedToCheckout(context, ref, modifiableCarts);
+              },
+        style: ElevatedButton.styleFrom(
+          minimumSize: const Size.fromHeight(48),
+        ),
+        child: Text(
+          modifiableCarts.isEmpty
+              ? 'All Orders Past Cutoff'
+              : 'Proceed to Checkout (${modifiableCarts.length} schedule${modifiableCarts.length > 1 ? 's' : ''})',
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+
+  /// Phone / tablet: the summary pinned to the bottom of the screen.
   Widget _buildCheckoutSummary(
     BuildContext context,
     WidgetRef ref,
@@ -444,96 +670,85 @@ class CartPage extends ConsumerWidget {
     final modifiableCarts = carts.where((cart) => cart.canModify).toList();
 
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
-          ),
-        ],
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
+        boxShadow: AppShadows.md,
       ),
       child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Total Amount',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
+        top: false,
+        child: Align(
+          alignment: Alignment.topCenter,
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Total Amount',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '₹${totalAmount.toStringAsFixed(2)}',
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                Text(
-                  '₹${totalAmount.toStringAsFixed(2)}',
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF4CAF50),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: modifiableCarts.isEmpty
-                    ? null
-                    : () {
-                        _proceedToCheckout(context, ref, modifiableCarts);
-                      },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4CAF50),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  elevation: 0,
-                ),
-                child: Text(
-                  modifiableCarts.isEmpty
-                      ? 'All Orders Past Cutoff'
-                      : 'Proceed to Checkout (${modifiableCarts.length} schedule${modifiableCarts.length > 1 ? 's' : ''})',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                  const SizedBox(height: AppSpacing.md),
+                  _buildCheckoutButton(context, ref, modifiableCarts),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  void _showClearCartDialog(BuildContext context, WidgetRef ref, String scheduleId) {
+  void _showClearCartDialog(
+    BuildContext context,
+    WidgetRef ref,
+    String scheduleId,
+  ) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Clear Cart'),
-        content: const Text('Are you sure you want to remove all items from this schedule?'),
+        content: const Text(
+          'Are you sure you want to remove all items from this schedule?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.textSecondary,
+            ),
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () {
-              ref.read(scheduleCartsProvider.notifier).clearScheduleCart(scheduleId);
+              ref
+                  .read(scheduleCartsProvider.notifier)
+                  .clearScheduleCart(scheduleId);
               Navigator.pop(context);
             },
-            child: const Text(
-              'Clear',
-              style: TextStyle(color: Colors.red),
-            ),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Clear'),
           ),
         ],
       ),

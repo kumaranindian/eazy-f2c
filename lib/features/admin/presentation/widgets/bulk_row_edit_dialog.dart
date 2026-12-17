@@ -1,3 +1,4 @@
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/features/admin/models/bulk_product_row.dart';
 import 'package:f2c/features/admin/providers/bulk_product_import_provider.dart';
 import 'package:flutter/material.dart';
@@ -77,8 +78,6 @@ class _BulkRowEditDialogState extends ConsumerState<BulkRowEditDialog> {
       keyboardType: keyboard,
       decoration: InputDecoration(
         labelText: label,
-        border: const OutlineInputBorder(),
-        isDense: true,
         suffixIcon: options.isEmpty
             ? null
             : PopupMenuButton<String>(
@@ -114,102 +113,70 @@ class _BulkRowEditDialogState extends ConsumerState<BulkRowEditDialog> {
         .toList()
       ..sort();
 
-    return Dialog(
-      insetPadding: const EdgeInsets.all(16),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600, maxHeight: 700),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final twoColumns = constraints.maxWidth >= 480;
-            Widget pair(Widget a, Widget b) => twoColumns
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: a),
-                      const SizedBox(width: 12),
-                      Expanded(child: b),
-                    ],
-                  )
-                : Column(children: [a, const SizedBox(height: 12), b]);
-
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 8, 0),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Edit row ${widget.row.sheetRow}',
-                          style: const TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                    ],
-                  ),
-                ),
-                Flexible(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      children: [
-                        _field(_name, 'Product name (farmer)'),
-                        const SizedBox(height: 12),
-                        _field(_displayName, 'Display name (customer)'),
-                        const SizedBox(height: 12),
-                        pair(
-                          _field(_price, 'Price (incl. margin)',
-                              keyboard: const TextInputType.numberWithOptions(
-                                  decimal: true)),
-                          _field(_margin, 'Profit margin',
-                              keyboard: const TextInputType.numberWithOptions(
-                                  decimal: true)),
-                        ),
-                        const SizedBox(height: 12),
-                        pair(
-                          _field(_stock, 'Stock',
-                              keyboard: TextInputType.number),
-                          _field(_unit, 'Unit', options: units),
-                        ),
-                        const SizedBox(height: 12),
-                        _field(_category, 'Category', options: categories),
-                        const SizedBox(height: 12),
-                        _field(_farmer, 'Farmer (must exist)',
-                            options: farmers),
-                      ],
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('Cancel'),
-                      ),
-                      const SizedBox(width: 8),
-                      ElevatedButton(
-                        onPressed: _save,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green[700],
-                          foregroundColor: Colors.white,
-                        ),
-                        child: const Text('Save'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            );
-          },
+    return AppDialog(
+      title: 'Edit row ${widget.row.sheetRow}',
+      subtitle: 'Changes are re-validated when you save',
+      icon: Icons.edit_note_outlined,
+      maxWidth: 600,
+      actions: [
+        OutlinedButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
         ),
+        ElevatedButton(
+          onPressed: _save,
+          child: const Text('Save'),
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const AppFormSectionLabel('Product'),
+          AppFormGrid(
+            minColumnWidth: 200,
+            children: [
+              AppFormGridItem(
+                fullWidth: true,
+                child: _field(_name, 'Product name (farmer)'),
+              ),
+              AppFormGridItem(
+                fullWidth: true,
+                child: _field(_displayName, 'Display name (customer)'),
+              ),
+              _field(
+                _price,
+                'Price (incl. margin)',
+                keyboard: const TextInputType.numberWithOptions(decimal: true),
+              ),
+              _field(
+                _margin,
+                'Profit margin',
+                keyboard: const TextInputType.numberWithOptions(decimal: true),
+              ),
+              _field(_stock, 'Stock', keyboard: TextInputType.number),
+              _field(_unit, 'Unit', options: units),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          const AppFormSectionLabel('Category & farmer'),
+          AppFormGrid(
+            minColumnWidth: 200,
+            children: [
+              AppFormGridItem(
+                fullWidth: true,
+                child: _field(_category, 'Category', options: categories),
+              ),
+              AppFormGridItem(
+                fullWidth: true,
+                child: _field(
+                  _farmer,
+                  'Farmer (must exist)',
+                  options: farmers,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:f2c/core/shared/utils/farmer_grouping.dart';
+import 'package:f2c/core/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
 
 /// Section heading shown above one farmer's items.
@@ -10,18 +11,33 @@ class FarmerGroupHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      padding: const EdgeInsets.only(top: 6, bottom: 10),
       child: Row(
         children: [
-          Icon(Icons.agriculture, size: 16, color: Colors.green[700]),
-          const SizedBox(width: 6),
+          Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: AppColors.primarySoft,
+              borderRadius: AppRadius.smAll,
+            ),
+            child: const Icon(
+              Icons.agriculture_outlined,
+              size: 15,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               farmerName,
-              style: TextStyle(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
                 fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: Colors.green[800],
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.1,
+                color: AppColors.textPrimary,
               ),
             ),
           ),

@@ -1,17 +1,20 @@
+import 'dart:math' as math;
+
+import 'package:f2c/core/widgets/app_ui.dart';
+import 'package:f2c/features/admin/models/branch_model.dart';
+import 'package:f2c/features/admin/models/hub_model.dart';
+import 'package:f2c/features/admin/models/operational_schedule_model.dart';
+import 'package:f2c/features/admin/models/product_model.dart';
+import 'package:f2c/features/admin/providers/apartment_providers.dart';
+import 'package:f2c/features/admin/providers/branch_providers.dart';
+import 'package:f2c/features/admin/providers/farmer_providers.dart';
+import 'package:f2c/features/admin/providers/hub_providers.dart';
+import 'package:f2c/features/admin/providers/operational_schedule_providers.dart';
+import 'package:f2c/features/admin/providers/product_providers.dart';
+import 'package:f2c/features/authentication/providers/auth_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../../models/operational_schedule_model.dart';
-import '../../models/branch_model.dart';
-import '../../models/hub_model.dart';
-import '../../models/product_model.dart';
-import '../../providers/branch_providers.dart';
-import '../../providers/hub_providers.dart';
-import '../../providers/apartment_providers.dart';
-import '../../providers/farmer_providers.dart';
-import '../../providers/product_providers.dart';
-import '../../providers/operational_schedule_providers.dart';
-import 'package:f2c/features/authentication/providers/auth_providers.dart';
 
 class ProductPricing {
   final double price;
@@ -48,7 +51,7 @@ class _CreateOperationalScheduleWizardState
   ScheduleVisibilityScope _visibilityScope = ScheduleVisibilityScope.entireHub;
   List<String> _selectedApartmentIds = [];
   List<String> _selectedApartmentNames = [];
-  
+
   // Recurrence
   ScheduleRecurrenceType _recurrenceType = ScheduleRecurrenceType.oneTime;
   DateTime? _recurrenceEndDate;
@@ -70,12 +73,23 @@ class _CreateOperationalScheduleWizardState
   TimeOfDay? _deliveryStartTime = const TimeOfDay(hour: 8, minute: 0);
   TimeOfDay? _deliveryEndTime = const TimeOfDay(hour: 18, minute: 0);
   List<int> _deliveryDaysOfWeek = [];
-  
+
   // Stage 5: Charges
   double _deliveryCharges = 0.0;
   double _cleaningCharges = 0.0;
   final TextEditingController _deliveryChargesController = TextEditingController();
   final TextEditingController _cleaningChargesController = TextEditingController();
+
+  // Presentation only: labels for the stepper (one per step, 0..6).
+  static const List<String> _stepLabels = [
+    'Date & Time',
+    'Location',
+    'Farmers',
+    'Products',
+    'Delivery',
+    'Charges',
+    'Review',
+  ];
 
   void _resetFormFields() {
     setState(() {
@@ -126,103 +140,44 @@ class _CreateOperationalScheduleWizardState
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Frame: centred dialog on tablet/desktop, full screen on phones.
+  // ---------------------------------------------------------------------------
+
   @override
   Widget build(BuildContext context) {
+    if (context.isPhone) return _buildFullScreenFrame();
+
+    final size = MediaQuery.sizeOf(context);
+    final dialogWidth = math.min(1100.0, size.width - 48);
+    final dialogHeight = math.min(size.height * 0.9, size.height - 48);
+    final showSidePanel = dialogWidth >= 900;
+
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Container(
-        width: 1200,
-        height: 700,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-        ),
+      insetPadding: const EdgeInsets.all(24),
+      clipBehavior: Clip.antiAlias,
+      backgroundColor: AppColors.surface,
+      child: SizedBox(
+        width: dialogWidth,
+        height: dialogHeight,
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Header
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Colors.blue[50],
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(16),
-                  topRight: Radius.circular(16),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.blue,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(Icons.calendar_today, color: Colors.white, size: 20),
-                      ),
-                      const SizedBox(width: 12),
-                      const Text(
-                        'Create Operational Schedule',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
-                        ),
-                      ),
-                    ],
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(context).pop(),
-                    color: Colors.grey[600],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Progress Indicator
+            _buildDialogHeader(showSummaryButton: !showSidePanel),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: _buildProgressIndicator(),
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+              child: _buildStepper(),
             ),
-            const SizedBox(height: 16),
-
-            // Main Content Area with Two Columns
+            const Divider(height: 1),
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Row(
-                  children: [
-                    // Left Side - Step Content
-                    Expanded(
-                      flex: 2,
-                      child: _buildStepContent(),
-                    ),
-                    const SizedBox(width: 24),
-                    // Right Side - Summary Panel
-                    Expanded(
-                      flex: 1,
-                      child: _buildSummaryPanel(),
-                    ),
-                  ],
-                ),
+              child: _buildBody(
+                showSidePanel: showSidePanel,
+                padding: AppSpacing.xl,
               ),
             ),
-
-            // Navigation Buttons
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Colors.grey[50],
-                borderRadius: const BorderRadius.only(
-                  bottomLeft: Radius.circular(16),
-                  bottomRight: Radius.circular(16),
-                ),
-              ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
               child: _buildNavigationButtons(),
             ),
           ],
@@ -231,76 +186,320 @@ class _CreateOperationalScheduleWizardState
     );
   }
 
-  Widget _buildProgressIndicator() {
-    final steps = ['Date & Time', 'Location', 'Farmers', 'Products', 'Delivery', 'Summary'];
-    return Row(
-      children: List.generate(6, (index) {
-        final isCompleted = index < _currentStep;
-        final isCurrent = index == _currentStep;
-        return Expanded(
-          child: Row(
-            children: [
-              Column(
+  Widget _buildFullScreenFrame() {
+    final theme = Theme.of(context);
+    return Dialog.fullscreen(
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leading: IconButton(
+            tooltip: 'Close',
+            icon: const Icon(Icons.close),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          titleSpacing: 0,
+          title: Text(
+            'Create Operational Schedule',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleMedium,
+          ),
+          actions: [
+            IconButton(
+              tooltip: 'Schedule summary',
+              icon: const Icon(Icons.summarize_outlined),
+              onPressed: _showSummarySheet,
+            ),
+          ],
+        ),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(bottom: BorderSide(color: AppColors.border)),
+              ),
+              child: _buildCompactStepper(),
+            ),
+            Expanded(
+              child: _buildBody(showSidePanel: false, padding: AppSpacing.lg),
+            ),
+          ],
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: _buildNavigationButtons(compact: true),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDialogHeader({required bool showSummaryButton}) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 20, 12, 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppTone.primary.background,
+              borderRadius: AppRadius.mdAll,
+            ),
+            child: Icon(
+              Icons.event_note_outlined,
+              color: AppTone.primary.foreground,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: isCompleted
-                          ? Colors.green
-                          : isCurrent
-                              ? Colors.blue
-                              : Colors.grey[300],
-                      shape: BoxShape.circle,
-                      boxShadow: isCurrent
-                          ? [
-                              BoxShadow(
-                                color: Colors.blue.withOpacity(0.3),
-                                blurRadius: 8,
-                                spreadRadius: 2,
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Center(
-                      child: isCompleted
-                          ? const Icon(Icons.check, color: Colors.white, size: 24)
-                          : Text(
-                              '${index + 1}',
-                              style: TextStyle(
-                                color: isCurrent ? Colors.white : Colors.grey[600],
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
                   Text(
-                    steps[index],
-                    style: TextStyle(
-                      color: isCurrent ? Colors.blue : Colors.grey[600],
-                      fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
-                      fontSize: 12,
-                    ),
+                    'Create Operational Schedule',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Set availability, location, products and delivery for a new schedule.',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium,
                   ),
                 ],
               ),
-              if (index < 5)
-                Expanded(
-                  child: Container(
-                    height: 3,
-                    margin: const EdgeInsets.symmetric(horizontal: 8),
-                    decoration: BoxDecoration(
-                      color: isCompleted ? Colors.green : Colors.grey[300],
-                      borderRadius: BorderRadius.circular(2),
-                    ),
+            ),
+          ),
+          if (showSummaryButton)
+            IconButton(
+              tooltip: 'Schedule summary',
+              icon: const Icon(Icons.summarize_outlined, size: 20),
+              onPressed: _showSummarySheet,
+            ),
+          IconButton(
+            tooltip: 'Close',
+            icon: const Icon(Icons.close, size: 20),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Step body (scrolls) plus, on wide dialogs, the live summary panel.
+  Widget _buildBody({required bool showSidePanel, required double padding}) {
+    final stepView = SingleChildScrollView(
+      key: ValueKey<int>(_currentStep),
+      padding: EdgeInsets.all(padding),
+      child: _buildStepContent(),
+    );
+
+    if (!showSidePanel) {
+      return ColoredBox(color: AppColors.background, child: stepView);
+    }
+
+    return ColoredBox(
+      color: AppColors.background,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: stepView),
+          Container(
+            width: 320,
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              border: Border(left: BorderSide(color: AppColors.border)),
+            ),
+            child: _buildSummaryPanel(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showSummarySheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: AppColors.surface,
+      constraints: const BoxConstraints(maxWidth: 640),
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        minChildSize: 0.4,
+        maxChildSize: 0.95,
+        builder: (_, scrollController) => SingleChildScrollView(
+          controller: scrollController,
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: _buildSummaryPanelContent(),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Stepper
+  // ---------------------------------------------------------------------------
+
+  Widget _buildStepper() {
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        if (constraints.maxWidth / _stepLabels.length < 104) {
+          return _buildCompactStepper();
+        }
+        return _buildProgressIndicator();
+      },
+    );
+  }
+
+  Widget _buildProgressIndicator() {
+    final theme = Theme.of(context);
+    final count = _stepLabels.length;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: List.generate(count, (index) {
+        final isCompleted = index < _currentStep;
+        final isCurrent = index == _currentStep;
+        return Expanded(
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: index == 0
+                        ? const SizedBox()
+                        : Container(
+                            height: 2,
+                            color: index <= _currentStep
+                                ? AppColors.primary
+                                : AppColors.border,
+                          ),
+                  ),
+                  _buildStepCircle(index),
+                  Expanded(
+                    child: index == count - 1
+                        ? const SizedBox()
+                        : Container(
+                            height: 2,
+                            color: isCompleted
+                                ? AppColors.primary
+                                : AppColors.border,
+                          ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  _stepLabels[index],
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
+                    color: isCurrent
+                        ? AppColors.textPrimary
+                        : isCompleted
+                            ? AppColors.textSecondary
+                            : AppColors.textTertiary,
                   ),
                 ),
+              ),
             ],
           ),
         );
       }),
+    );
+  }
+
+  Widget _buildStepCircle(int index) {
+    final isCompleted = index < _currentStep;
+    final isCurrent = index == _currentStep;
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: isCompleted || isCurrent ? AppColors.primary : AppColors.surface,
+        border: Border.all(
+          color: isCurrent
+              ? AppColors.primarySoft
+              : isCompleted
+                  ? AppColors.primary
+                  : AppColors.borderStrong,
+          width: isCurrent ? 4 : 1.5,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: isCompleted
+          ? const Icon(Icons.check, color: Colors.white, size: 16)
+          : Text(
+              '${index + 1}',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: isCurrent ? Colors.white : AppColors.textTertiary,
+              ),
+            ),
+    );
+  }
+
+  Widget _buildCompactStepper() {
+    final theme = Theme.of(context);
+    final count = _stepLabels.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                _stepLabels[_currentStep],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              'Step ${_currentStep + 1} of $count',
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: LinearProgressIndicator(
+            value: (_currentStep + 1) / count,
+            minHeight: 6,
+            color: AppColors.primary,
+            backgroundColor: AppColors.border,
+          ),
+        ),
+      ],
     );
   }
 
@@ -325,704 +524,597 @@ class _CreateOperationalScheduleWizardState
     }
   }
 
-  Widget _buildFormField({
-    required String label,
+  // ---------------------------------------------------------------------------
+  // Shared presentational helpers
+  // ---------------------------------------------------------------------------
+
+  Widget _buildStepHeader({required String title, required String subtitle}) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(subtitle, style: theme.textTheme.bodyMedium),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRequiredTag() {
+    return Text(
+      'Required',
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: AppColors.error,
+            fontWeight: FontWeight.w600,
+          ),
+    );
+  }
+
+  Widget _buildInfoNote(
+    String text, {
+    AppTone tone = AppTone.info,
+    IconData icon = Icons.info_outline,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: tone.background.withValues(alpha: 0.55),
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: tone.foreground.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: tone.foreground),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textPrimary,
+                    height: 1.4,
+                  ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A tappable field that opens a date/time picker.
+  Widget _buildPickerTile({
     required IconData icon,
-    required String value,
+    required String label,
+    required String? value,
+    required String placeholder,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey[300]!),
-          borderRadius: BorderRadius.circular(12),
-          color: Colors.white,
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Colors.blue[50],
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(icon, color: Colors.blue[700], size: 20),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey[600],
-                      fontWeight: FontWeight.w500,
+    final theme = Theme.of(context);
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.mdAll,
+        side: const BorderSide(color: AppColors.borderStrong),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: AppColors.textTertiary),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.textTertiary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    value,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: value.contains('Select') ? Colors.grey[400] : Colors.black87,
+                    const SizedBox(height: 2),
+                    Text(
+                      value ?? placeholder,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: value != null
+                            ? AppColors.textPrimary
+                            : AppColors.textMuted,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Icon(Icons.chevron_right, color: Colors.grey[400]),
-          ],
+              const Icon(Icons.expand_more, size: 20, color: AppColors.textMuted),
+            ],
+          ),
         ),
       ),
     );
   }
 
+  /// Lays [children] out in equal-width columns derived from the available
+  /// width (at least [minItemWidth] each, at most [maxColumns]).
+  Widget _buildResponsiveGrid({
+    required List<Widget> children,
+    double minItemWidth = 220,
+    int maxColumns = 4,
+    double spacing = AppSpacing.md,
+  }) {
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        final width = constraints.maxWidth;
+        final columns = ((width + spacing) / (minItemWidth + spacing))
+            .floor()
+            .clamp(1, maxColumns);
+        final itemWidth =
+            ((width - spacing * (columns - 1)) / columns).floorToDouble();
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (final child in children) SizedBox(width: itemWidth, child: child),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Bordered card that turns primary (and shows a check) when selected.
+  Widget _buildSelectableCard({
+    required bool selected,
+    required VoidCallback onTap,
+    required Widget child,
+  }) {
+    return Material(
+      color: selected ? AppColors.primarySubtle : AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.lgAll,
+        side: BorderSide(
+          color: selected ? AppColors.primary : AppColors.border,
+          width: selected ? 1.5 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCheckIndicator(bool selected) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: selected ? AppColors.primary : AppColors.surface,
+        border: Border.all(
+          color: selected ? AppColors.primary : AppColors.borderStrong,
+          width: 1.5,
+        ),
+      ),
+      child: selected
+          ? const Icon(Icons.check, size: 14, color: Colors.white)
+          : null,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Step 1: Date & Time
+  // ---------------------------------------------------------------------------
+
   Widget _buildStep1DateAndTime() {
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.blue[50],
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.calendar_today, color: Colors.blue[700]),
-                const SizedBox(width: 12),
-                const Text(
-                  'Stage 1: Date & Time',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildStepHeader(
+          title: 'Date & Time',
+          subtitle:
+              'Name the schedule and choose when its products are available to customers.',
+        ),
 
-          // Schedule Name
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.blue[200]!),
+        // Schedule Name
+        AppSectionCard(
+          title: 'Schedule Name',
+          subtitle: 'This name will be displayed to customers',
+          icon: Icons.label_outline,
+          trailing: _buildRequiredTag(),
+          child: TextField(
+            decoration: InputDecoration(
+              hintText: 'Enter a name for this schedule (e.g., Morning Delivery)',
+              errorText: _scheduleName.isEmpty && _currentStep > 0
+                  ? 'Schedule name is required'
+                  : null,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.label, color: Colors.blue[700]),
-                    const SizedBox(width: 8),
-                    const Text('Schedule Name',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        )),
-                    const SizedBox(width: 4),
-                    const Text('*',
-                        style: TextStyle(
-                          color: Colors.red,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        )),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'This name will be displayed to customers',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey[600],
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  decoration: InputDecoration(
-                    hintText: 'Enter a name for this schedule (e.g., Morning Delivery)',
-                    border: const OutlineInputBorder(),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
+            onChanged: (value) {
+              setState(() {
+                _scheduleName = value.trim();
+              });
+            },
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+
+        // Recurrence Selection
+        AppSectionCard(
+          title: 'Recurrence',
+          subtitle: 'How often this schedule repeats',
+          icon: Icons.repeat,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Recurrence Type Selection
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilterChip(
+                    label: Text(
+                      _recurrenceType == ScheduleRecurrenceType.oneTime && _selectedDate != null
+                          ? 'One Time: ${DateFormat('dd/MM/yyyy').format(_selectedDate!)}'
+                          : 'One Time',
                     ),
-                    errorText: _scheduleName.isEmpty && _currentStep > 0 
-                        ? 'Schedule name is required' 
-                        : null,
+                    selected: _recurrenceType == ScheduleRecurrenceType.oneTime,
+                    onSelected: (selected) {
+                      if (selected) {
+                        _resetFormFields();
+                        setState(() {
+                          _recurrenceType = ScheduleRecurrenceType.oneTime;
+                          // One-time schedule must have one-time delivery
+                          _deliverySlotType = ScheduleRecurrenceType.oneTime;
+                        });
+                      }
+                    },
                   ),
-                  onChanged: (value) {
-                    setState(() {
-                      _scheduleName = value.trim();
-                    });
-                  },
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
+                  FilterChip(
+                    label: const Text('Daily'),
+                    selected: _recurrenceType == ScheduleRecurrenceType.daily,
+                    onSelected: (selected) {
+                      if (selected) {
+                        _resetFormFields();
+                        setState(() {
+                          _recurrenceType = ScheduleRecurrenceType.daily;
+                          // Daily schedule can have any delivery type, keep current if valid
+                          if (_deliverySlotType != ScheduleRecurrenceType.oneTime &&
+                              _deliverySlotType != ScheduleRecurrenceType.daily &&
+                              _deliverySlotType != ScheduleRecurrenceType.weekly) {
+                            _deliverySlotType = ScheduleRecurrenceType.oneTime;
+                          }
+                        });
+                      }
+                    },
+                  ),
+                  FilterChip(
+                    label: const Text('Weekly'),
+                    selected: _recurrenceType == ScheduleRecurrenceType.weekly,
+                    onSelected: (selected) {
+                      if (selected) {
+                        _resetFormFields();
+                        setState(() {
+                          _recurrenceType = ScheduleRecurrenceType.weekly;
+                          // Weekly schedule can only have one-time or weekly delivery
+                          if (_deliverySlotType == ScheduleRecurrenceType.daily) {
+                            _deliverySlotType = ScheduleRecurrenceType.oneTime;
+                          }
+                        });
+                      }
+                    },
+                  ),
+                ],
+              ),
 
-          // Recurrence Selection
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.blue[50],
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.blue[200]!),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+              // Daily Panel with Date Selection
+              if (_recurrenceType == ScheduleRecurrenceType.daily) ...[
+                const SizedBox(height: AppSpacing.lg),
+                _buildInfoNote(
+                  'Daily Schedule: Products will be available every day from start date to end date during the specified time range (e.g., 10:00 AM - 6:00 PM daily)',
+                  tone: AppTone.success,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                AppFormGrid(
+                  minColumnWidth: 220,
+                  spacing: AppSpacing.md,
+                  runSpacing: AppSpacing.md,
                   children: [
-                    Icon(Icons.repeat, color: Colors.blue[700]),
-                    const SizedBox(width: 8),
-                    const Text('Recurrence',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        )),
+                    // Start Date
+                    _buildPickerTile(
+                      icon: Icons.event_outlined,
+                      label: 'Start Date',
+                      value: _selectedDate != null
+                          ? '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}'
+                          : null,
+                      placeholder: 'Select Start Date',
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _selectedDate ?? DateTime.now(),
+                          firstDate: DateTime.now(),
+                          lastDate: DateTime.now().add(const Duration(days: 365)),
+                        );
+                        if (picked != null) {
+                          setState(() => _selectedDate = picked);
+                        }
+                      },
+                    ),
+                    // End Date
+                    _buildPickerTile(
+                      icon: Icons.event_outlined,
+                      label: 'End Date',
+                      value: _recurrenceEndDate != null
+                          ? '${_recurrenceEndDate!.day}/${_recurrenceEndDate!.month}/${_recurrenceEndDate!.year}'
+                          : null,
+                      placeholder: 'Select End Date',
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _recurrenceEndDate ?? (_selectedDate ?? DateTime.now()),
+                          firstDate: _selectedDate ?? DateTime.now(),
+                          lastDate: DateTime.now().add(const Duration(days: 365)),
+                        );
+                        if (picked != null) {
+                          setState(() => _recurrenceEndDate = picked);
+                        }
+                      },
+                    ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                
-                // Recurrence Type Selection
+              ],
+
+              // Weekly Panel with Date Selection
+              if (_recurrenceType == ScheduleRecurrenceType.weekly) ...[
+                const SizedBox(height: AppSpacing.lg),
+                _buildInfoNote(
+                  'Weekly Schedule: Products will be available from start date + time to end date + time (e.g., Aug 2, 2026 10:00 AM to Aug 30, 2026 6:00 PM on selected days)',
+                  tone: AppTone.warning,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                AppFormGrid(
+                  minColumnWidth: 220,
+                  spacing: AppSpacing.md,
+                  runSpacing: AppSpacing.md,
+                  children: [
+                    // Start Date
+                    _buildPickerTile(
+                      icon: Icons.event_outlined,
+                      label: 'Start Date',
+                      value: _selectedDate != null
+                          ? '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}'
+                          : null,
+                      placeholder: 'Select Start Date',
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _selectedDate ?? DateTime.now(),
+                          firstDate: DateTime.now(),
+                          lastDate: DateTime.now().add(const Duration(days: 365)),
+                        );
+                        if (picked != null) {
+                          setState(() {
+                            _selectedDate = picked;
+                            if (_recurrenceDaysOfWeek.isEmpty) {
+                              _recurrenceDaysOfWeek = [picked.weekday];
+                            }
+                          });
+                        }
+                      },
+                    ),
+                    // End Date
+                    _buildPickerTile(
+                      icon: Icons.event_outlined,
+                      label: 'End Date',
+                      value: _recurrenceEndDate != null
+                          ? '${_recurrenceEndDate!.day}/${_recurrenceEndDate!.month}/${_recurrenceEndDate!.year}'
+                          : null,
+                      placeholder: 'Select End Date',
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _recurrenceEndDate ?? (_selectedDate ?? DateTime.now()),
+                          firstDate: _selectedDate ?? DateTime.now(),
+                          lastDate: DateTime.now().add(const Duration(days: 365)),
+                        );
+                        if (picked != null) {
+                          setState(() => _recurrenceEndDate = picked);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Text('Select Days', style: theme.textTheme.titleSmall),
+                const SizedBox(height: AppSpacing.sm),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    FilterChip(
-                      label: Text(
-                        _recurrenceType == ScheduleRecurrenceType.oneTime && _selectedDate != null
-                            ? 'One Time: ${DateFormat('dd/MM/yyyy').format(_selectedDate!)}'
-                            : 'One Time',
-                      ),
-                      selected: _recurrenceType == ScheduleRecurrenceType.oneTime,
-                      onSelected: (selected) {
-                        if (selected) {
-                          _resetFormFields();
-                          setState(() {
-                            _recurrenceType = ScheduleRecurrenceType.oneTime;
-                            // One-time schedule must have one-time delivery
-                            _deliverySlotType = ScheduleRecurrenceType.oneTime;
-                          });
-                        }
-                      },
-                    ),
-                    FilterChip(
-                      label: const Text('Daily'),
-                      selected: _recurrenceType == ScheduleRecurrenceType.daily,
-                      onSelected: (selected) {
-                        if (selected) {
-                          _resetFormFields();
-                          setState(() {
-                            _recurrenceType = ScheduleRecurrenceType.daily;
-                            // Daily schedule can have any delivery type, keep current if valid
-                            if (_deliverySlotType != ScheduleRecurrenceType.oneTime &&
-                                _deliverySlotType != ScheduleRecurrenceType.daily &&
-                                _deliverySlotType != ScheduleRecurrenceType.weekly) {
-                              _deliverySlotType = ScheduleRecurrenceType.oneTime;
-                            }
-                          });
-                        }
-                      },
-                    ),
-                    FilterChip(
-                      label: const Text('Weekly'),
-                      selected: _recurrenceType == ScheduleRecurrenceType.weekly,
-                      onSelected: (selected) {
-                        if (selected) {
-                          _resetFormFields();
-                          setState(() {
-                            _recurrenceType = ScheduleRecurrenceType.weekly;
-                            // Weekly schedule can only have one-time or weekly delivery
-                            if (_deliverySlotType == ScheduleRecurrenceType.daily) {
-                              _deliverySlotType = ScheduleRecurrenceType.oneTime;
-                            }
-                          });
-                        }
-                      },
-                    ),
+                    _buildDayChip(1, 'Mon'),
+                    _buildDayChip(2, 'Tue'),
+                    _buildDayChip(3, 'Wed'),
+                    _buildDayChip(4, 'Thu'),
+                    _buildDayChip(5, 'Fri'),
+                    _buildDayChip(6, 'Sat'),
+                    _buildDayChip(7, 'Sun'),
                   ],
                 ),
+              ],
 
-                // Daily Panel with Date Selection
-                if (_recurrenceType == ScheduleRecurrenceType.daily) ...[
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.green[50],
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.green[200]!),
+              // Date Selection for One Time
+              if (_recurrenceType == ScheduleRecurrenceType.oneTime) ...[
+                const SizedBox(height: AppSpacing.lg),
+                _buildInfoNote(
+                  'One-Time Schedule: Products will be available on the selected date during the specified time range (e.g., 10:00 AM - 6:00 PM on that day only)',
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: _buildPickerTile(
+                      icon: Icons.event_outlined,
+                      label: 'Date',
+                      value: _selectedDate != null
+                          ? '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}'
+                          : null,
+                      placeholder: 'Select Date',
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _selectedDate ?? DateTime.now(),
+                          firstDate: DateTime.now(),
+                          lastDate: DateTime.now().add(const Duration(days: 365)),
+                        );
+                        if (picked != null) {
+                          setState(() => _selectedDate = picked);
+                        }
+                      },
                     ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+
+        // Full Day Toggle with Time Selection
+        AppSectionCard(
+          title: 'Time Range',
+          subtitle: 'Hours during which products can be ordered',
+          icon: Icons.schedule,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Icon(Icons.calendar_today, color: Colors.green[700]),
-                            const SizedBox(width: 12),
-                            const Text('Daily Schedule',
-                                style: TextStyle(fontWeight: FontWeight.bold)),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.green[100],
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.green[300]!),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.info_outline, size: 16, color: Colors.green[900]),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Daily Schedule: Products will be available every day from start date to end date during the specified time range (e.g., 10:00 AM - 6:00 PM daily)',
-                                  style: TextStyle(fontSize: 12, color: Colors.green[900], fontWeight: FontWeight.w500),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        // Start Date
-                        InkWell(
-                          onTap: () async {
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate: _selectedDate ?? DateTime.now(),
-                              firstDate: DateTime.now(),
-                              lastDate: DateTime.now().add(const Duration(days: 365)),
-                            );
-                            if (picked != null) {
-                              setState(() => _selectedDate = picked);
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.green[300]!),
-                              borderRadius: BorderRadius.circular(8),
-                              color: Colors.white,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.event, color: Colors.green[700]),
-                                const SizedBox(width: 12),
-                                Text(
-                                  _selectedDate != null
-                                      ? 'Start Date: ${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}'
-                                      : 'Select Start Date',
-                                  style: TextStyle(
-                                    color: _selectedDate != null ? Colors.black87 : Colors.grey,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        // End Date
-                        InkWell(
-                          onTap: () async {
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate: _recurrenceEndDate ?? (_selectedDate ?? DateTime.now()),
-                              firstDate: _selectedDate ?? DateTime.now(),
-                              lastDate: DateTime.now().add(const Duration(days: 365)),
-                            );
-                            if (picked != null) {
-                              setState(() => _recurrenceEndDate = picked);
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.green[300]!),
-                              borderRadius: BorderRadius.circular(8),
-                              color: Colors.white,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.event, color: Colors.green[700]),
-                                const SizedBox(width: 12),
-                                Text(
-                                  _recurrenceEndDate != null
-                                      ? 'End Date: ${_recurrenceEndDate!.day}/${_recurrenceEndDate!.month}/${_recurrenceEndDate!.year}'
-                                      : 'Select End Date',
-                                  style: TextStyle(
-                                    color: _recurrenceEndDate != null ? Colors.black87 : Colors.grey,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                        Text('Full Day (24 Hours)', style: theme.textTheme.titleSmall),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Available around the clock on each schedule day',
+                          style: theme.textTheme.bodySmall,
                         ),
                       ],
                     ),
                   ),
-                ],
-
-                // Weekly Panel with Date Selection
-                if (_recurrenceType == ScheduleRecurrenceType.weekly) ...[
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.orange[50],
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.orange[200]!),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.calendar_today, color: Colors.orange[700]),
-                            const SizedBox(width: 12),
-                            const Text('Weekly Schedule',
-                                style: TextStyle(fontWeight: FontWeight.bold)),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        // Start Date
-                        InkWell(
-                          onTap: () async {
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate: _selectedDate ?? DateTime.now(),
-                              firstDate: DateTime.now(),
-                              lastDate: DateTime.now().add(const Duration(days: 365)),
-                            );
-                            if (picked != null) {
-                              setState(() {
-                                _selectedDate = picked;
-                                if (_recurrenceDaysOfWeek.isEmpty) {
-                                  _recurrenceDaysOfWeek = [picked.weekday];
-                                }
-                              });
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.orange[300]!),
-                              borderRadius: BorderRadius.circular(8),
-                              color: Colors.white,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.event, color: Colors.orange[700]),
-                                const SizedBox(width: 12),
-                                Text(
-                                  _selectedDate != null
-                                      ? 'Start Date: ${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}'
-                                      : 'Select Start Date',
-                                  style: TextStyle(
-                                    color: _selectedDate != null ? Colors.black87 : Colors.grey,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        // End Date
-                        InkWell(
-                          onTap: () async {
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate: _recurrenceEndDate ?? (_selectedDate ?? DateTime.now()),
-                              firstDate: _selectedDate ?? DateTime.now(),
-                              lastDate: DateTime.now().add(const Duration(days: 365)),
-                            );
-                            if (picked != null) {
-                              setState(() => _recurrenceEndDate = picked);
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.orange[300]!),
-                              borderRadius: BorderRadius.circular(8),
-                              color: Colors.white,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.event, color: Colors.orange[700]),
-                                const SizedBox(width: 12),
-                                Text(
-                                  _recurrenceEndDate != null
-                                      ? 'End Date: ${_recurrenceEndDate!.day}/${_recurrenceEndDate!.month}/${_recurrenceEndDate!.year}'
-                                      : 'Select End Date',
-                                  style: TextStyle(
-                                    color: _recurrenceEndDate != null ? Colors.black87 : Colors.grey,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.orange[100],
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.orange[300]!),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.info_outline, size: 16, color: Colors.orange[900]),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Weekly Schedule: Products will be available from start date + time to end date + time (e.g., Aug 2, 2026 10:00 AM to Aug 30, 2026 6:00 PM on selected days)',
-                                  style: TextStyle(fontSize: 12, color: Colors.orange[900], fontWeight: FontWeight.w500),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        const Text('Select Days:', style: TextStyle(fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            _buildDayChip(1, 'Mon'),
-                            _buildDayChip(2, 'Tue'),
-                            _buildDayChip(3, 'Wed'),
-                            _buildDayChip(4, 'Thu'),
-                            _buildDayChip(5, 'Fri'),
-                            _buildDayChip(6, 'Sat'),
-                            _buildDayChip(7, 'Sun'),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-
-                // Date Selection for One Time
-                if (_recurrenceType == ScheduleRecurrenceType.oneTime) ...[
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.blue[50],
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.blue[200]!),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.info_outline, size: 16, color: Colors.blue[700]),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'One-Time Schedule: Products will be available on the selected date during the specified time range (e.g., 10:00 AM - 6:00 PM on that day only)',
-                            style: TextStyle(fontSize: 12, color: Colors.blue[900]),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  InkWell(
-                    onTap: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: _selectedDate ?? DateTime.now(),
-                        firstDate: DateTime.now(),
-                        lastDate: DateTime.now().add(const Duration(days: 365)),
-                      );
-                      if (picked != null) {
-                        setState(() => _selectedDate = picked);
-                      }
+                  const SizedBox(width: AppSpacing.md),
+                  Switch(
+                    value: _isFullDay,
+                    onChanged: (value) {
+                      setState(() {
+                        _isFullDay = value;
+                        if (value) {
+                          _startTime = const TimeOfDay(hour: 0, minute: 0);
+                          _endTime = const TimeOfDay(hour: 23, minute: 59);
+                        } else {
+                          _startTime = null;
+                          _endTime = null;
+                        }
+                      });
                     },
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey),
-                        borderRadius: BorderRadius.circular(8),
-                        color: Colors.white,
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.event, color: Colors.grey),
-                          const SizedBox(width: 12),
-                          Text(
-                            _selectedDate != null
-                                ? 'Date: ${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}'
-                                : 'Select Date',
-                            style: TextStyle(
-                              color: _selectedDate != null ? Colors.black87 : Colors.grey,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ),
                 ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // Full Day Toggle with Time Selection
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.blue[50],
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.blue[200]!),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+              ),
+              if (!_isFullDay) ...[
+                const SizedBox(height: AppSpacing.lg),
+                const Divider(height: 1),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  _recurrenceType == ScheduleRecurrenceType.oneTime
+                      ? 'Products available during this time on selected date'
+                      : _recurrenceType == ScheduleRecurrenceType.daily
+                          ? 'Products available daily during this time range'
+                          : 'Start time on start date to end time on end date',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                AppFormGrid(
+                  minColumnWidth: 180,
+                  spacing: AppSpacing.md,
+                  runSpacing: AppSpacing.md,
                   children: [
-                    Icon(Icons.all_inclusive, color: Colors.blue[700]),
-                    const SizedBox(width: 12),
-                    const Text('Full Day (24 Hours)',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                    const Spacer(),
-                    Switch(
-                      value: _isFullDay,
-                      onChanged: (value) {
-                        setState(() {
-                          _isFullDay = value;
-                          if (value) {
-                            _startTime = const TimeOfDay(hour: 0, minute: 0);
-                            _endTime = const TimeOfDay(hour: 23, minute: 59);
-                          } else {
-                            _startTime = null;
-                            _endTime = null;
-                          }
-                        });
+                    // Start Time
+                    _buildPickerTile(
+                      icon: Icons.access_time,
+                      label: 'Start Time',
+                      value: _startTime != null
+                          ? '${_startTime!.hour.toString().padLeft(2, '0')}:${_startTime!.minute.toString().padLeft(2, '0')}'
+                          : null,
+                      placeholder: 'Start',
+                      onTap: () async {
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: _startTime ?? TimeOfDay.now(),
+                        );
+                        if (picked != null) {
+                          setState(() => _startTime = picked);
+                        }
                       },
-                      activeColor: Colors.blue,
+                    ),
+                    // End Time
+                    _buildPickerTile(
+                      icon: Icons.access_time,
+                      label: 'End Time',
+                      value: _endTime != null
+                          ? '${_endTime!.hour.toString().padLeft(2, '0')}:${_endTime!.minute.toString().padLeft(2, '0')}'
+                          : null,
+                      placeholder: 'End',
+                      onTap: () async {
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: _endTime ?? TimeOfDay.now(),
+                        );
+                        if (picked != null) {
+                          // Validate that end time is after start time
+                          if (_startTime != null) {
+                            final startMinutes = _startTime!.hour * 60 + _startTime!.minute;
+                            final endMinutes = picked.hour * 60 + picked.minute;
+
+                            if (endMinutes <= startMinutes) {
+                              // Show error message
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('End time must be after start time'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                              return;
+                            }
+                          }
+                          setState(() => _endTime = picked);
+                        }
+                      },
                     ),
                   ],
                 ),
-                if (!_isFullDay) ...[
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Icon(Icons.access_time, color: Colors.blue[700]),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Time Range',
-                                style: TextStyle(fontWeight: FontWeight.bold)),
-                            Text(
-                              _recurrenceType == ScheduleRecurrenceType.oneTime
-                                  ? 'Products available during this time on selected date'
-                                  : _recurrenceType == ScheduleRecurrenceType.daily
-                                      ? 'Products available daily during this time range'
-                                      : 'Start time on start date to end time on end date',
-                              style: TextStyle(fontSize: 10, color: Colors.grey[600]),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      // Start Time
-                      InkWell(
-                        onTap: () async {
-                          final picked = await showTimePicker(
-                            context: context,
-                            initialTime: _startTime ?? TimeOfDay.now(),
-                          );
-                          if (picked != null) {
-                            setState(() => _startTime = picked);
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.blue[300]!),
-                            borderRadius: BorderRadius.circular(8),
-                            color: Colors.white,
-                          ),
-                          child: Text(
-                            _startTime != null
-                                ? '${_startTime!.hour.toString().padLeft(2, '0')}:${_startTime!.minute.toString().padLeft(2, '0')}'
-                                : 'Start',
-                            style: TextStyle(
-                              color: _startTime != null ? Colors.black87 : Colors.grey,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Text('-', style: TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(width: 8),
-                      // End Time
-                      InkWell(
-                        onTap: () async {
-                          final picked = await showTimePicker(
-                            context: context,
-                            initialTime: _endTime ?? TimeOfDay.now(),
-                          );
-                          if (picked != null) {
-                            // Validate that end time is after start time
-                            if (_startTime != null) {
-                              final startMinutes = _startTime!.hour * 60 + _startTime!.minute;
-                              final endMinutes = picked.hour * 60 + picked.minute;
-                              
-                              if (endMinutes <= startMinutes) {
-                                // Show error message
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('End time must be after start time'),
-                                    backgroundColor: Colors.red,
-                                  ),
-                                );
-                                return;
-                              }
-                            }
-                            setState(() => _endTime = picked);
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.blue[300]!),
-                            borderRadius: BorderRadius.circular(8),
-                            color: Colors.white,
-                          ),
-                          child: Text(
-                            _endTime != null
-                                ? '${_endTime!.hour.toString().padLeft(2, '0')}:${_endTime!.minute.toString().padLeft(2, '0')}'
-                                : 'End',
-                            style: TextStyle(
-                              color: _endTime != null ? Colors.black87 : Colors.grey,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
               ],
-            ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -1040,18 +1132,16 @@ class _CreateOperationalScheduleWizardState
           }
         });
       },
-      selectedColor: Colors.blue[100],
-      checkmarkColor: Colors.blue[700],
     );
   }
 
   Widget _buildDeliveryDayChip(int day, String label) {
     final isSelected = _deliveryDaysOfWeek.contains(day);
     // For weekly schedule, only allow days that are in the schedule recurrence
-    final isEnabled = (_recurrenceType != ScheduleRecurrenceType.weekly && 
+    final isEnabled = (_recurrenceType != ScheduleRecurrenceType.weekly &&
                        _recurrenceType != ScheduleRecurrenceType.customDays) ||
                       _recurrenceDaysOfWeek.contains(day);
-    
+
     return FilterChip(
       label: Text(label),
       selected: isSelected,
@@ -1064,116 +1154,126 @@ class _CreateOperationalScheduleWizardState
           }
         });
       } : null,
-      selectedColor: Colors.orange[100],
-      checkmarkColor: Colors.orange[700],
-      backgroundColor: isEnabled ? null : Colors.grey[200],
-      disabledColor: Colors.grey[200],
+      backgroundColor: isEnabled ? null : AppColors.neutralSoft,
+      disabledColor: AppColors.neutralSoft,
     );
   }
+
+  // ---------------------------------------------------------------------------
+  // Step 2: Location
+  // ---------------------------------------------------------------------------
 
   Widget _buildStep2Location() {
     final branchesAsync = ref.watch(branchesStreamProvider);
     final hubsAsync = ref.watch(hubsStreamProvider);
     final apartmentsAsync = ref.watch(apartmentsStreamProvider);
+    final theme = Theme.of(context);
 
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.purple[50],
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.location_on, color: Colors.purple[700]),
-                const SizedBox(width: 12),
-                const Text(
-                  'Stage 2: Location',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildStepHeader(
+          title: 'Location',
+          subtitle: 'Choose the branch and hub, and who can see this schedule.',
+        ),
 
-          // Branch Selection
-          branchesAsync.when(
-            data: (branches) {
-              return DropdownButtonFormField<String>(
-                value: _selectedBranchId,
-                decoration: const InputDecoration(
-                  labelText: 'Select Branch',
-                  border: OutlineInputBorder(),
-                ),
-                items: branches
-                    .map((branch) => DropdownMenuItem(
-                          value: branch.id,
-                          child: Text(branch.name),
-                        ))
-                    .toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _selectedBranchId = value;
-                    _selectedBranchName = branches.firstWhere((b) => b.id == value).name;
-                    _selectedHubId = null;
-                    _selectedHubName = null;
-                    _selectedApartmentIds.clear();
-                    _selectedApartmentNames.clear();
-                  });
+        AppSectionCard(
+          title: 'Branch & Hub',
+          icon: Icons.location_on_outlined,
+          child: AppFormGrid(
+            minColumnWidth: 220,
+            children: [
+              // Branch Selection
+              branchesAsync.when(
+                data: (branches) {
+                  return DropdownButtonFormField<String>(
+                    value: _selectedBranchId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Select Branch',
+                    ),
+                    items: branches
+                        .map((branch) => DropdownMenuItem(
+                              value: branch.id,
+                              child: Text(
+                                branch.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),)
+                        .toList(),
+                    onChanged: (value) {
+                      setState(() {
+                        _selectedBranchId = value;
+                        _selectedBranchName = branches.firstWhere((b) => b.id == value).name;
+                        _selectedHubId = null;
+                        _selectedHubName = null;
+                        _selectedApartmentIds.clear();
+                        _selectedApartmentNames.clear();
+                      });
+                    },
+                  );
                 },
-              );
-            },
-            loading: () => const CircularProgressIndicator(),
-            error: (error, stack) => Text('Error: $error'),
-          ),
-          const SizedBox(height: 16),
+                loading: () => const LinearProgressIndicator(),
+                error: (error, stack) => Text(
+                  'Error: $error',
+                  style: const TextStyle(color: AppColors.error),
+                ),
+              ),
 
-          // Hub Selection
-          if (_selectedBranchId != null)
-            hubsAsync.when(
-              data: (hubs) {
-                final filteredHubs = hubs
-                    .where((hub) => hub.branchId == _selectedBranchId)
-                    .toList();
-                return DropdownButtonFormField<String>(
-                  value: _selectedHubId,
-                  decoration: const InputDecoration(
-                    labelText: 'Select Hub',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: filteredHubs
-                      .map((hub) => DropdownMenuItem(
-                            value: hub.id,
-                            child: Text(hub.name),
-                          ))
-                      .toList(),
-                  onChanged: (value) {
-                    setState(() {
-                      _selectedHubId = value;
-                      _selectedHubName = filteredHubs.firstWhere((h) => h.id == value).name;
-                      _selectedApartmentIds.clear();
-                      _selectedApartmentNames.clear();
-                    });
+              // Hub Selection
+              if (_selectedBranchId != null)
+                hubsAsync.when(
+                  data: (hubs) {
+                    final filteredHubs = hubs
+                        .where((hub) => hub.branchId == _selectedBranchId)
+                        .toList();
+                    return DropdownButtonFormField<String>(
+                      value: _selectedHubId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Select Hub',
+                      ),
+                      items: filteredHubs
+                          .map((hub) => DropdownMenuItem(
+                                value: hub.id,
+                                child: Text(
+                                  hub.name,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),)
+                          .toList(),
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedHubId = value;
+                          _selectedHubName = filteredHubs.firstWhere((h) => h.id == value).name;
+                          _selectedApartmentIds.clear();
+                          _selectedApartmentNames.clear();
+                        });
+                      },
+                    );
                   },
-                );
-              },
-              loading: () => const CircularProgressIndicator(),
-              error: (error, stack) => Text('Error: $error'),
-            ),
-          const SizedBox(height: 16),
+                  loading: () => const LinearProgressIndicator(),
+                  error: (error, stack) => Text(
+                    'Error: $error',
+                    style: const TextStyle(color: AppColors.error),
+                  ),
+                ),
+            ],
+          ),
+        ),
 
-          // Visibility Scope
-          if (_selectedHubId != null)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        // Visibility Scope
+        if (_selectedHubId != null) ...[
+          const SizedBox(height: AppSpacing.lg),
+          AppSectionCard(
+            title: 'Visibility Scope',
+            subtitle: 'Which customers can see this schedule',
+            icon: Icons.visibility_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('Visibility Scope',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
                 RadioListTile<ScheduleVisibilityScope>(
+                  contentPadding: EdgeInsets.zero,
                   title: const Text('Entire Hub'),
                   subtitle: const Text('All apartments in this hub'),
                   value: ScheduleVisibilityScope.entireHub,
@@ -1187,6 +1287,7 @@ class _CreateOperationalScheduleWizardState
                   },
                 ),
                 RadioListTile<ScheduleVisibilityScope>(
+                  contentPadding: EdgeInsets.zero,
                   title: const Text('Selected Apartments'),
                   subtitle: const Text('Choose specific apartments'),
                   value: ScheduleVisibilityScope.selectedApartments,
@@ -1195,341 +1296,327 @@ class _CreateOperationalScheduleWizardState
                     setState(() => _visibilityScope = value!);
                   },
                 ),
+
+                // Apartment Selection
+                if (_visibilityScope == ScheduleVisibilityScope.selectedApartments)
+                  apartmentsAsync.when(
+                    data: (apartments) {
+                      final filteredApartments = apartments
+                          .where((apt) => apt.hubId == _selectedHubId)
+                          .toList();
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: AppSpacing.md),
+                          const Divider(height: 1),
+                          const SizedBox(height: AppSpacing.lg),
+                          Text('Select Apartments', style: theme.textTheme.titleSmall),
+                          const SizedBox(height: AppSpacing.sm),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: filteredApartments.map((apt) {
+                              final isSelected = _selectedApartmentIds.contains(apt.id);
+                              return FilterChip(
+                                label: Text(apt.name),
+                                selected: isSelected,
+                                onSelected: (selected) {
+                                  setState(() {
+                                    if (selected) {
+                                      _selectedApartmentIds.add(apt.id);
+                                      _selectedApartmentNames.add(apt.name);
+                                    } else {
+                                      _selectedApartmentIds.remove(apt.id);
+                                      _selectedApartmentNames.remove(apt.name);
+                                    }
+                                  });
+                                },
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      );
+                    },
+                    loading: () => const Padding(
+                      padding: EdgeInsets.only(top: AppSpacing.md),
+                      child: LinearProgressIndicator(),
+                    ),
+                    error: (error, stack) => Text(
+                      'Error: $error',
+                      style: const TextStyle(color: AppColors.error),
+                    ),
+                  ),
               ],
             ),
-
-          // Apartment Selection
-          if (_selectedHubId != null &&
-              _visibilityScope == ScheduleVisibilityScope.selectedApartments)
-            apartmentsAsync.when(
-              data: (apartments) {
-                final filteredApartments = apartments
-                    .where((apt) => apt.hubId == _selectedHubId)
-                    .toList();
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 16),
-                    const Text('Select Apartments',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: filteredApartments.map((apt) {
-                        final isSelected = _selectedApartmentIds.contains(apt.id);
-                        return FilterChip(
-                          label: Text(apt.name),
-                          selected: isSelected,
-                          onSelected: (selected) {
-                            setState(() {
-                              if (selected) {
-                                _selectedApartmentIds.add(apt.id);
-                                _selectedApartmentNames.add(apt.name);
-                              } else {
-                                _selectedApartmentIds.remove(apt.id);
-                                _selectedApartmentNames.remove(apt.name);
-                              }
-                            });
-                          },
-                        );
-                      }).toList(),
-                    ),
-                  ],
-                );
-              },
-              loading: () => const CircularProgressIndicator(),
-              error: (error, stack) => Text('Error: $error'),
-            ),
+          ),
         ],
-      ),
+      ],
     );
   }
+
+  // ---------------------------------------------------------------------------
+  // Step 3: Farmers
+  // ---------------------------------------------------------------------------
 
   Widget _buildStep3Farmers() {
     final farmersAsync = ref.watch(farmersStreamProvider);
+    final theme = Theme.of(context);
 
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.green[50],
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.agriculture, color: Colors.green[700]),
-                const SizedBox(width: 12),
-                const Text(
-                  'Stage 3: Select Farmers',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildStepHeader(
+          title: 'Select Farmers',
+          subtitle: 'Pick the farmers supplying products for this schedule.',
+        ),
+        farmersAsync.when(
+          data: (farmers) {
+            final activeFarmers = farmers
+                .where((f) => f.isActive && !f.isDeleted)
+                .toList();
+            if (activeFarmers.isEmpty) {
+              return const AppSurface(
+                child: AppEmptyState(
+                  title: 'No active farmers available',
+                  icon: Icons.agriculture_outlined,
+                  compact: true,
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          farmersAsync.when(
-            data: (farmers) {
-              final activeFarmers = farmers
-                  .where((f) => f.isActive && !f.isDeleted)
-                  .toList();
-              if (activeFarmers.isEmpty) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      children: [
-                        Icon(Icons.agriculture_outlined, size: 48, color: Colors.grey[400]),
-                        const SizedBox(height: 12),
-                        Text(
-                          'No active farmers available',
-                          style: TextStyle(color: Colors.grey[600]),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }
-              
-              final allSelected = activeFarmers.every((f) => _selectedFarmerIds.contains(f.id));
-              
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Select All / Deselect All button
-                  Row(
-                    children: [
-                      ElevatedButton.icon(
-                        onPressed: () {
-                          setState(() {
-                            if (allSelected) {
-                              // Deselect all
-                              _selectedFarmerIds.clear();
-                              _selectedFarmerNames.clear();
-                            } else {
-                              // Select all
-                              _selectedFarmerIds.clear();
-                              _selectedFarmerNames.clear();
-                              for (var farmer in activeFarmers) {
-                                _selectedFarmerIds.add(farmer.id);
-                                _selectedFarmerNames.add(farmer.name);
-                              }
-                            }
-                          });
-                        },
-                        icon: Icon(allSelected ? Icons.deselect : Icons.select_all),
-                        label: Text(allSelected ? 'Deselect All' : 'Select All'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: allSelected ? Colors.grey[600] : Colors.green[700],
-                          foregroundColor: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Text(
-                        '${_selectedFarmerIds.length} of ${activeFarmers.length} selected',
-                        style: TextStyle(
-                          color: Colors.grey[600],
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  
-                  // Farmers list
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: activeFarmers.map((farmer) {
-                      final isSelected = _selectedFarmerIds.contains(farmer.id);
-                      return FilterChip(
-                        label: Text(farmer.name),
-                        selected: isSelected,
-                        onSelected: (selected) {
-                          setState(() {
-                            if (selected) {
-                              _selectedFarmerIds.add(farmer.id);
-                              _selectedFarmerNames.add(farmer.name);
-                            } else {
-                              _selectedFarmerIds.remove(farmer.id);
-                              _selectedFarmerNames.remove(farmer.name);
-                            }
-                          });
-                        },
-                        selectedColor: Colors.green[100],
-                        checkmarkColor: Colors.green[700],
-                      );
-                    }).toList(),
-                  ),
-                ],
               );
-            },
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, stack) => Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
+            }
+
+            final allSelected = activeFarmers.every((f) => _selectedFarmerIds.contains(f.id));
+
+            void onToggleAll() {
+              setState(() {
+                if (allSelected) {
+                  // Deselect all
+                  _selectedFarmerIds.clear();
+                  _selectedFarmerNames.clear();
+                } else {
+                  // Select all
+                  _selectedFarmerIds.clear();
+                  _selectedFarmerNames.clear();
+                  for (var farmer in activeFarmers) {
+                    _selectedFarmerIds.add(farmer.id);
+                    _selectedFarmerNames.add(farmer.name);
+                  }
+                }
+              });
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Select All / Deselect All button
+                Wrap(
+                  spacing: AppSpacing.md,
+                  runSpacing: AppSpacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Icon(Icons.error_outline, size: 48, color: Colors.red[400]),
-                    const SizedBox(height: 12),
+                    if (allSelected)
+                      OutlinedButton.icon(
+                        onPressed: onToggleAll,
+                        icon: const Icon(Icons.deselect, size: 18),
+                        label: const Text('Deselect All'),
+                      )
+                    else
+                      ElevatedButton.icon(
+                        onPressed: onToggleAll,
+                        icon: const Icon(Icons.select_all, size: 18),
+                        label: const Text('Select All'),
+                      ),
                     Text(
-                      'Error loading farmers',
-                      style: TextStyle(color: Colors.grey[600]),
+                      '${_selectedFarmerIds.length} of ${activeFarmers.length} selected',
+                      style: theme.textTheme.bodyMedium,
                     ),
                   ],
                 ),
-              ),
-            ),
+                const SizedBox(height: AppSpacing.lg),
+
+                // Farmers grid
+                _buildResponsiveGrid(
+                  minItemWidth: 220,
+                  maxColumns: 4,
+                  children: activeFarmers.map((farmer) {
+                    final isSelected = _selectedFarmerIds.contains(farmer.id);
+
+                    void onSelected(bool selected) {
+                      setState(() {
+                        if (selected) {
+                          _selectedFarmerIds.add(farmer.id);
+                          _selectedFarmerNames.add(farmer.name);
+                        } else {
+                          _selectedFarmerIds.remove(farmer.id);
+                          _selectedFarmerNames.remove(farmer.name);
+                        }
+                      });
+                    }
+
+                    return _buildSelectableCard(
+                      selected: isSelected,
+                      onTap: () => onSelected(!isSelected),
+                      child: Row(
+                        children: [
+                          AppAvatar(
+                            name: farmer.name,
+                            size: 36,
+                            tone: isSelected ? AppTone.primary : AppTone.neutral,
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  farmer.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                if (farmer.location.trim().isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    farmer.location,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          _buildCheckIndicator(isSelected),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            );
+          },
+          loading: () => const AppLoadingState(),
+          error: (error, stack) => const AppSurface(
+            child: AppErrorState(title: 'Error loading farmers'),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // Step 4: Products
+  // ---------------------------------------------------------------------------
+
   Widget _buildStep4Products() {
     final productsAsync = ref.watch(productsStreamProvider);
+    final theme = Theme.of(context);
 
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.orange[50],
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.inventory_2, color: Colors.orange[700]),
-                const SizedBox(width: 12),
-                const Text(
-                  'Stage 4: Select Products',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildStepHeader(
+          title: 'Select Products',
+          subtitle:
+              'Switch on the products to include and adjust their price and profit.',
+        ),
+        productsAsync.when(
+          data: (products) {
+            final activeProducts = products
+                .where((p) => p.isActive && !p.isDeleted)
+                .toList();
+            final filteredProducts = _selectedFarmerIds.isEmpty
+                ? activeProducts
+                : activeProducts.where((p) => _selectedFarmerIds.contains(p.farmerId)).toList();
+            filteredProducts.sort(
+              (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+            );
+
+            if (filteredProducts.isEmpty) {
+              return AppSurface(
+                child: AppEmptyState(
+                  title: _selectedFarmerIds.isEmpty
+                      ? 'No products available'
+                      : 'No products from selected farmers',
+                  icon: Icons.inventory_2_outlined,
+                  compact: true,
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          productsAsync.when(
-            data: (products) {
-              final activeProducts = products
-                  .where((p) => p.isActive && !p.isDeleted)
-                  .toList();
-              final filteredProducts = _selectedFarmerIds.isEmpty
-                  ? activeProducts
-                  : activeProducts.where((p) => _selectedFarmerIds.contains(p.farmerId)).toList();
-              filteredProducts.sort(
-                (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
               );
+            }
 
-              if (filteredProducts.isEmpty) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
+            // Group products by farmer
+            final groupedProducts = <String, List<ProductModel>>{};
+            for (final product in filteredProducts) {
+              final farmerId = product.farmerId ?? 'unknown';
+              if (!groupedProducts.containsKey(farmerId)) {
+                groupedProducts[farmerId] = [];
+              }
+              groupedProducts[farmerId]!.add(product);
+            }
+
+            // Sort farmer cards A→Z by farmer name; unknown farmers last
+            String? farmerNameFor(String farmerId) {
+              final index = _selectedFarmerIds.indexOf(farmerId);
+              return index >= 0 ? _selectedFarmerNames[index] : null;
+            }
+
+            final sortedGroups = groupedProducts.entries.toList()
+              ..sort((a, b) {
+                final nameA = farmerNameFor(a.key);
+                final nameB = farmerNameFor(b.key);
+                if (nameA == null && nameB == null) return 0;
+                if (nameA == null) return 1;
+                if (nameB == null) return -1;
+                return nameA.toLowerCase().compareTo(nameB.toLowerCase());
+              });
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: sortedGroups.map((entry) {
+                final farmerId = entry.key;
+                final farmerProducts = entry.value as List<ProductModel>;
+                final farmerIndex = _selectedFarmerIds.indexOf(farmerId);
+                final farmerName = farmerIndex >= 0 ? _selectedFarmerNames[farmerIndex] : 'Unknown Farmer';
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                  child: AppSurface(
                     child: Column(
-                      children: [
-                        Icon(Icons.inventory_2_outlined, size: 64, color: Colors.grey[400]),
-                        const SizedBox(height: 16),
-                        Text(
-                          _selectedFarmerIds.isEmpty 
-                              ? 'No products available'
-                              : 'No products from selected farmers',
-                          style: TextStyle(color: Colors.grey[600], fontSize: 16),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }
-              
-              // Group products by farmer
-              final groupedProducts = <String, List<ProductModel>>{};
-              for (final product in filteredProducts) {
-                final farmerId = product.farmerId ?? 'unknown';
-                if (!groupedProducts.containsKey(farmerId)) {
-                  groupedProducts[farmerId] = [];
-                }
-                groupedProducts[farmerId]!.add(product);
-              }
-
-              // Sort farmer cards A→Z by farmer name; unknown farmers last
-              String? farmerNameFor(String farmerId) {
-                final index = _selectedFarmerIds.indexOf(farmerId);
-                return index >= 0 ? _selectedFarmerNames[index] : null;
-              }
-
-              final sortedGroups = groupedProducts.entries.toList()
-                ..sort((a, b) {
-                  final nameA = farmerNameFor(a.key);
-                  final nameB = farmerNameFor(b.key);
-                  if (nameA == null && nameB == null) return 0;
-                  if (nameA == null) return 1;
-                  if (nameB == null) return -1;
-                  return nameA.toLowerCase().compareTo(nameB.toLowerCase());
-                });
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: sortedGroups.map((entry) {
-                  final farmerId = entry.key;
-                  final farmerProducts = entry.value as List<ProductModel>;
-                  final farmerIndex = _selectedFarmerIds.indexOf(farmerId);
-                  final farmerName = farmerIndex >= 0 ? _selectedFarmerNames[farmerIndex] : 'Unknown Farmer';
-                  
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 20),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey[200]!),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // Farmer header
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.orange[50],
-                            borderRadius: const BorderRadius.only(
-                              topLeft: Radius.circular(12),
-                              topRight: Radius.circular(12),
-                            ),
-                          ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
                           child: Row(
                             children: [
-                              Icon(Icons.person, size: 20, color: Colors.orange[700]),
-                              const SizedBox(width: 8),
+                              AppAvatar(name: farmerName, size: 36),
+                              const SizedBox(width: AppSpacing.md),
                               Expanded(
-                                child: Text(
-                                  farmerName,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.black87,
-                                    fontSize: 16,
-                                  ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      farmerName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${farmerProducts.length} products',
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: Colors.orange[100],
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  '${farmerProducts.length} products',
-                                  style: TextStyle(
-                                    color: Colors.orange[700],
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: AppSpacing.sm),
                               // Select/Deselect All button for this farmer
                               Builder(
                                 builder: (context) {
@@ -1538,7 +1625,7 @@ class _CreateOperationalScheduleWizardState
                                       .where((sp) => farmerProductIds.contains(sp.productId))
                                       .length;
                                   final allSelected = selectedCount == farmerProducts.length;
-                                  
+
                                   return TextButton.icon(
                                     onPressed: () {
                                       setState(() {
@@ -1583,15 +1670,13 @@ class _CreateOperationalScheduleWizardState
                                     },
                                     icon: Icon(
                                       allSelected ? Icons.toggle_on : Icons.toggle_off,
-                                      size: 20,
+                                      size: 24,
                                     ),
-                                    label: Text(
-                                      allSelected ? 'All ON' : 'All OFF',
-                                      style: const TextStyle(fontSize: 12),
-                                    ),
+                                    label: Text(allSelected ? 'All ON' : 'All OFF'),
                                     style: TextButton.styleFrom(
-                                      foregroundColor: allSelected ? Colors.orange[700] : Colors.grey[600],
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      foregroundColor: allSelected
+                                          ? AppColors.primary
+                                          : AppColors.textTertiary,
                                     ),
                                   );
                                 },
@@ -1599,10 +1684,13 @@ class _CreateOperationalScheduleWizardState
                             ],
                           ),
                         ),
-                        // Products list
+                        const Divider(height: 1),
+                        // Products grid
                         Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          child: _buildResponsiveGrid(
+                            minItemWidth: 260,
+                            maxColumns: 3,
                             children: farmerProducts.map((product) {
                               final existingItem = _selectedProducts
                                   .cast<ScheduleProductItem?>()
@@ -1617,173 +1705,194 @@ class _CreateOperationalScheduleWizardState
                                     profitMargin: product.profitMargin,
                                   );
 
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: 8),
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: isIncluded ? Colors.orange : Colors.grey[300]!,
-                                    width: isIncluded ? 2 : 1,
+                              void onIncludedChanged(bool value) {
+                                setState(() {
+                                  if (value) {
+                                    _selectedProducts.add(ScheduleProductItem(
+                                      productId: product.id,
+                                      productName: product.name,
+                                      productCategory: product.category,
+                                      quantity: 1,
+                                      price: product.price,
+                                      profitMargin: product.profitMargin,
+                                      farmerId: product.farmerId,
+                                      farmerName: farmerName,
+                                    ));
+                                    _productPricing[product.id] = ProductPricing(
+                                      price: product.price,
+                                      profitMargin: product.profitMargin,
+                                    );
+                                    _priceControllers[product.id] = TextEditingController(
+                                      text: product.price > 0
+                                          ? product.price.toStringAsFixed(0)
+                                          : '',
+                                    );
+                                    _profitControllers[product.id] = TextEditingController(
+                                      text: product.profitMargin > 0
+                                          ? product.profitMargin.toStringAsFixed(0)
+                                          : '',
+                                    );
+                                  } else {
+                                    _selectedProducts.removeWhere(
+                                        (p) => p.productId == product.id);
+                                    _productPricing.remove(product.id);
+                                    _priceControllers.remove(product.id)?.dispose();
+                                    _profitControllers.remove(product.id)?.dispose();
+                                  }
+                                });
+                              }
+
+                              return Material(
+                                color: isIncluded ? AppColors.primarySubtle : AppColors.surface,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: AppRadius.lgAll,
+                                  side: BorderSide(
+                                    color: isIncluded ? AppColors.primary : AppColors.border,
+                                    width: isIncluded ? 1.5 : 1,
                                   ),
-                                  borderRadius: BorderRadius.circular(8),
-                                  color: isIncluded ? Colors.orange[50] : Colors.grey[50],
                                 ),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(12),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.all(6),
-                                        decoration: BoxDecoration(
-                                          color: isIncluded ? Colors.orange : Colors.grey[300],
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Icon(
-                                          Icons.shopping_bag,
-                                          color: isIncluded ? Colors.white : Colors.grey[500],
-                                          size: 16,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                clipBehavior: Clip.antiAlias,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    InkWell(
+                                      onTap: () => onIncludedChanged(!isIncluded),
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                                        child: Row(
                                           children: [
-                                            Text(product.name,
-                                                style: TextStyle(
-                                                    fontWeight: FontWeight.bold,
-                                                    color: isIncluded ? Colors.black87 : Colors.grey[600],
-                                                    fontSize: 14)),
-                                            const SizedBox(height: 2),
-                                            Text(product.category,
-                                                style: TextStyle(
-                                                  color: isIncluded ? Colors.grey[600] : Colors.grey[500],
-                                                  fontSize: 12,
-                                                )),
-                                            if (isIncluded)
-                                              Text(
-                                                'Base: ₹${product.price.toStringAsFixed(0)}/${product.unit}',
-                                                style: TextStyle(
-                                                  color: Colors.grey[500],
-                                                  fontSize: 11,
-                                                ),
+                                            Container(
+                                              width: 32,
+                                              height: 32,
+                                              decoration: BoxDecoration(
+                                                color: isIncluded
+                                                    ? AppColors.primary
+                                                    : AppColors.neutralSoft,
+                                                borderRadius: AppRadius.smAll,
                                               ),
+                                              child: Icon(
+                                                isIncluded
+                                                    ? Icons.check
+                                                    : Icons.shopping_bag_outlined,
+                                                color: isIncluded
+                                                    ? Colors.white
+                                                    : AppColors.textTertiary,
+                                                size: 18,
+                                              ),
+                                            ),
+                                            const SizedBox(width: AppSpacing.md),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Text(
+                                                    product.name,
+                                                    maxLines: 2,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                                      fontWeight: FontWeight.w600,
+                                                      color: isIncluded
+                                                          ? AppColors.textPrimary
+                                                          : AppColors.textSecondary,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    product.category,
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: theme.textTheme.bodySmall,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            Switch(
+                                              value: isIncluded,
+                                              onChanged: onIncludedChanged,
+                                            ),
                                           ],
                                         ),
                                       ),
-                                      if (isIncluded) ...[
-                                        SizedBox(
-                                          width: 60,
-                                          child: TextField(
-                                            keyboardType: TextInputType.number,
-                                            decoration: const InputDecoration(
-                                              labelText: 'Price',
-                                              border: OutlineInputBorder(),
-                                              contentPadding: EdgeInsets.symmetric(
-                                                horizontal: 6,
-                                                vertical: 6,
-                                              ),
-                                              isDense: true,
+                                    ),
+                                    if (isIncluded)
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                                          children: [
+                                            Text(
+                                              'Base: ₹${product.price.toStringAsFixed(0)}/${product.unit}',
+                                              style: theme.textTheme.bodySmall,
                                             ),
-                                            controller: _priceControllers.putIfAbsent(
-                                              product.id,
-                                              () => TextEditingController(
-                                                text: pricing.price > 0
-                                                    ? pricing.price.toStringAsFixed(0)
-                                                    : '',
-                                              ),
+                                            const SizedBox(height: AppSpacing.sm),
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: TextField(
+                                                    keyboardType: TextInputType.number,
+                                                    decoration: const InputDecoration(
+                                                      labelText: 'Price',
+                                                      prefixText: '₹ ',
+                                                      isDense: true,
+                                                    ),
+                                                    controller: _priceControllers.putIfAbsent(
+                                                      product.id,
+                                                      () => TextEditingController(
+                                                        text: pricing.price > 0
+                                                            ? pricing.price.toStringAsFixed(0)
+                                                            : '',
+                                                      ),
+                                                    ),
+                                                    onChanged: (value) {
+                                                      final price = double.tryParse(value) ?? 0;
+                                                      setState(() {
+                                                        _productPricing[product.id] =
+                                                            ProductPricing(
+                                                          price: price,
+                                                          profitMargin: pricing.profitMargin,
+                                                        );
+                                                        _updateProductPricing(product.id, price, pricing.profitMargin);
+                                                      });
+                                                    },
+                                                  ),
+                                                ),
+                                                const SizedBox(width: AppSpacing.sm),
+                                                Expanded(
+                                                  child: TextField(
+                                                    keyboardType: TextInputType.number,
+                                                    decoration: const InputDecoration(
+                                                      labelText: 'Profit',
+                                                      isDense: true,
+                                                    ),
+                                                    controller: _profitControllers.putIfAbsent(
+                                                      product.id,
+                                                      () => TextEditingController(
+                                                        text: pricing.profitMargin > 0
+                                                            ? pricing.profitMargin.toStringAsFixed(0)
+                                                            : '',
+                                                      ),
+                                                    ),
+                                                    onChanged: (value) {
+                                                      final profit = double.tryParse(value) ?? 0;
+                                                      setState(() {
+                                                        _productPricing[product.id] =
+                                                            ProductPricing(
+                                                          price: pricing.price,
+                                                          profitMargin: profit,
+                                                        );
+                                                        _updateProductPricing(product.id, pricing.price, profit);
+                                                      });
+                                                    },
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                            onChanged: (value) {
-                                              final price = double.tryParse(value) ?? 0;
-                                              setState(() {
-                                                _productPricing[product.id] =
-                                                    ProductPricing(
-                                                  price: price,
-                                                  profitMargin: pricing.profitMargin,
-                                                );
-                                                _updateProductPricing(product.id, price, pricing.profitMargin);
-                                              });
-                                            },
-                                          ),
+                                          ],
                                         ),
-                                        const SizedBox(width: 4),
-                                        SizedBox(
-                                          width: 60,
-                                          child: TextField(
-                                            keyboardType: TextInputType.number,
-                                            decoration: const InputDecoration(
-                                              labelText: 'Profit',
-                                              border: OutlineInputBorder(),
-                                              contentPadding: EdgeInsets.symmetric(
-                                                horizontal: 6,
-                                                vertical: 6,
-                                              ),
-                                              isDense: true,
-                                            ),
-                                            controller: _profitControllers.putIfAbsent(
-                                              product.id,
-                                              () => TextEditingController(
-                                                text: pricing.profitMargin > 0
-                                                    ? pricing.profitMargin.toStringAsFixed(0)
-                                                    : '',
-                                              ),
-                                            ),
-                                            onChanged: (value) {
-                                              final profit = double.tryParse(value) ?? 0;
-                                              setState(() {
-                                                _productPricing[product.id] =
-                                                    ProductPricing(
-                                                  price: pricing.price,
-                                                  profitMargin: profit,
-                                                );
-                                                _updateProductPricing(product.id, pricing.price, profit);
-                                              });
-                                            },
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                      ],
-                                      Switch(
-                                        value: isIncluded,
-                                        activeColor: Colors.orange,
-                                        onChanged: (value) {
-                                          setState(() {
-                                            if (value) {
-                                              _selectedProducts.add(ScheduleProductItem(
-                                                productId: product.id,
-                                                productName: product.name,
-                                                productCategory: product.category,
-                                                quantity: 1,
-                                                price: product.price,
-                                                profitMargin: product.profitMargin,
-                                                farmerId: product.farmerId,
-                                                farmerName: farmerName,
-                                              ));
-                                              _productPricing[product.id] = ProductPricing(
-                                                price: product.price,
-                                                profitMargin: product.profitMargin,
-                                              );
-                                              _priceControllers[product.id] = TextEditingController(
-                                                text: product.price > 0
-                                                    ? product.price.toStringAsFixed(0)
-                                                    : '',
-                                              );
-                                              _profitControllers[product.id] = TextEditingController(
-                                                text: product.profitMargin > 0
-                                                    ? product.profitMargin.toStringAsFixed(0)
-                                                    : '',
-                                              );
-                                            } else {
-                                              _selectedProducts.removeWhere(
-                                                  (p) => p.productId == product.id);
-                                              _productPricing.remove(product.id);
-                                              _priceControllers.remove(product.id)?.dispose();
-                                              _profitControllers.remove(product.id)?.dispose();
-                                            }
-                                          });
-                                        },
                                       ),
-                                    ],
-                                  ),
+                                  ],
                                 ),
                               );
                             }).toList(),
@@ -1791,412 +1900,204 @@ class _CreateOperationalScheduleWizardState
                         ),
                       ],
                     ),
-                  );
-                }).toList(),
-              );
-            },
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, stack) => Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  children: [
-                    Icon(Icons.error_outline, size: 64, color: Colors.red[400]),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Error loading products',
-                      style: TextStyle(color: Colors.grey[600], fontSize: 16),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+          loading: () => const AppLoadingState(),
+          error: (error, stack) => const AppSurface(
+            child: AppErrorState(title: 'Error loading products'),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
+
+  // ---------------------------------------------------------------------------
+  // Step 5: Delivery slot
+  // ---------------------------------------------------------------------------
 
   Widget _buildStep5DeliverySlot() {
     // Get allowed delivery slot types based on schedule recurrence
     final allowedDeliveryTypes = _getAllowedDeliverySlotTypes();
-    
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.teal[50],
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.local_shipping, color: Colors.teal[700]),
-                const SizedBox(width: 12),
-                const Text(
-                  'Stage 5: Delivery Slot',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87),
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildStepHeader(
+          title: 'Delivery Slot',
+          subtitle: 'Set when orders from this schedule are delivered.',
+        ),
+
+        // Info message based on schedule type
+        _buildInfoNote(_getDeliverySlotInfoMessage()),
+        const SizedBox(height: AppSpacing.lg),
+
+        AppSectionCard(
+          title: 'Delivery Type',
+          subtitle: 'When should products be delivered?',
+          icon: Icons.local_shipping_outlined,
+          child: LayoutBuilder(
+            builder: (_, constraints) {
+              final showIcons = constraints.maxWidth >= 380;
+              return Align(
+                alignment: Alignment.centerLeft,
+                // Delivery Slot Type Selection
+                child: SegmentedButton<ScheduleRecurrenceType>(
+                  segments: [
+                    ButtonSegment(
+                      value: ScheduleRecurrenceType.oneTime,
+                      label: const Text('Once'),
+                      icon: showIcons ? const Icon(Icons.event) : null,
+                      enabled: allowedDeliveryTypes.contains(ScheduleRecurrenceType.oneTime),
+                    ),
+                    ButtonSegment(
+                      value: ScheduleRecurrenceType.daily,
+                      label: const Text('Daily'),
+                      icon: showIcons ? const Icon(Icons.today) : null,
+                      enabled: allowedDeliveryTypes.contains(ScheduleRecurrenceType.daily),
+                    ),
+                    ButtonSegment(
+                      value: ScheduleRecurrenceType.weekly,
+                      label: const Text('Weekly'),
+                      icon: showIcons ? const Icon(Icons.calendar_view_week) : null,
+                      enabled: allowedDeliveryTypes.contains(ScheduleRecurrenceType.weekly),
+                    ),
+                  ],
+                  selected: {_deliverySlotType},
+                  onSelectionChanged: (Set<ScheduleRecurrenceType> newSelection) {
+                    setState(() {
+                      _deliverySlotType = newSelection.first;
+                      _deliveryDate = null;
+                      _deliveryDaysOfWeek.clear();
+                    });
+                  },
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // Info message based on schedule type
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.blue[50],
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.blue[200]!),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.info_outline, color: Colors.blue[700], size: 20),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    _getDeliverySlotInfoMessage(),
-                    style: TextStyle(fontSize: 13, color: Colors.blue[900]),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          const Text(
-            'When should products be delivered?',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(height: 16),
-
-          // Delivery Slot Type Selection
-          SegmentedButton<ScheduleRecurrenceType>(
-            segments: [
-              ButtonSegment(
-                value: ScheduleRecurrenceType.oneTime,
-                label: const Text('Once'),
-                icon: const Icon(Icons.event),
-                enabled: allowedDeliveryTypes.contains(ScheduleRecurrenceType.oneTime),
-              ),
-              ButtonSegment(
-                value: ScheduleRecurrenceType.daily,
-                label: const Text('Daily'),
-                icon: const Icon(Icons.today),
-                enabled: allowedDeliveryTypes.contains(ScheduleRecurrenceType.daily),
-              ),
-              ButtonSegment(
-                value: ScheduleRecurrenceType.weekly,
-                label: const Text('Weekly'),
-                icon: const Icon(Icons.calendar_view_week),
-                enabled: allowedDeliveryTypes.contains(ScheduleRecurrenceType.weekly),
-              ),
-            ],
-            selected: {_deliverySlotType},
-            onSelectionChanged: (Set<ScheduleRecurrenceType> newSelection) {
-              setState(() {
-                _deliverySlotType = newSelection.first;
-                _deliveryDate = null;
-                _deliveryDaysOfWeek.clear();
-              });
+              );
             },
           ),
-          const SizedBox(height: 24),
+        ),
+        const SizedBox(height: AppSpacing.lg),
 
-          // One-Time Delivery
-          if (_deliverySlotType == ScheduleRecurrenceType.oneTime) ...[
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.blue[50],
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.blue[200]!),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.event, color: Colors.blue[700]),
-                      const SizedBox(width: 12),
-                      const Text('Select Delivery Date',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  InkWell(
-                    onTap: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: _deliveryDate ?? DateTime.now(),
-                        firstDate: DateTime.now(),
-                        lastDate: DateTime.now().add(const Duration(days: 365)),
-                      );
-                      if (picked != null) {
-                        setState(() => _deliveryDate = picked);
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.blue[300]!),
-                        borderRadius: BorderRadius.circular(8),
-                        color: Colors.white,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.calendar_today, color: Colors.blue[700]),
-                          const SizedBox(width: 12),
-                          Text(
-                            _deliveryDate != null
-                                ? 'Delivery Date: ${_deliveryDate!.day}/${_deliveryDate!.month}/${_deliveryDate!.year}'
-                                : 'Select Delivery Date',
-                            style: TextStyle(
-                              color: _deliveryDate != null ? Colors.black87 : Colors.grey,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+        // One-Time Delivery
+        if (_deliverySlotType == ScheduleRecurrenceType.oneTime)
+          AppSectionCard(
+            title: 'Select Delivery Date',
+            icon: Icons.event_outlined,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 360),
+                child: _buildPickerTile(
+                  icon: Icons.calendar_today_outlined,
+                  label: 'Delivery Date',
+                  value: _deliveryDate != null
+                      ? '${_deliveryDate!.day}/${_deliveryDate!.month}/${_deliveryDate!.year}'
+                      : null,
+                  placeholder: 'Select Delivery Date',
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: _deliveryDate ?? DateTime.now(),
+                      firstDate: DateTime.now(),
+                      lastDate: DateTime.now().add(const Duration(days: 365)),
+                    );
+                    if (picked != null) {
+                      setState(() => _deliveryDate = picked);
+                    }
+                  },
+                ),
               ),
             ),
-          ],
+          ),
 
-          // Daily Delivery
-          if (_deliverySlotType == ScheduleRecurrenceType.daily) ...[
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.green[50],
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.green[200]!),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.access_time, color: Colors.green[700]),
-                      const SizedBox(width: 12),
-                      const Text('Daily Delivery Time',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                    ],
+        // Daily Delivery
+        if (_deliverySlotType == ScheduleRecurrenceType.daily)
+          AppSectionCard(
+            title: 'Daily Delivery Time',
+            icon: Icons.access_time,
+            child: _buildDeliveryTimeFields(),
+          ),
+
+        // Weekly Delivery
+        if (_deliverySlotType == ScheduleRecurrenceType.weekly)
+          AppSectionCard(
+            title: 'Select Delivery Days',
+            icon: Icons.calendar_view_week,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Show warning if schedule is weekly
+                if (_recurrenceType == ScheduleRecurrenceType.weekly ||
+                    _recurrenceType == ScheduleRecurrenceType.customDays) ...[
+                  _buildInfoNote(
+                    'Only days selected in schedule are available',
+                    tone: AppTone.warning,
+                    icon: Icons.warning_amber,
                   ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: InkWell(
-                          onTap: () async {
-                            final picked = await showTimePicker(
-                              context: context,
-                              initialTime: _deliveryStartTime ?? const TimeOfDay(hour: 8, minute: 0),
-                            );
-                            if (picked != null) {
-                              setState(() => _deliveryStartTime = picked);
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.green[300]!),
-                              borderRadius: BorderRadius.circular(8),
-                              color: Colors.white,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.schedule, color: Colors.green[700]),
-                                const SizedBox(width: 12),
-                                Text(
-                                  _deliveryStartTime != null
-                                      ? 'Start: ${_deliveryStartTime!.format(context)}'
-                                      : 'Start Time',
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: InkWell(
-                          onTap: () async {
-                            final picked = await showTimePicker(
-                              context: context,
-                              initialTime: _deliveryEndTime ?? const TimeOfDay(hour: 18, minute: 0),
-                            );
-                            if (picked != null) {
-                              setState(() => _deliveryEndTime = picked);
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.green[300]!),
-                              borderRadius: BorderRadius.circular(8),
-                              color: Colors.white,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.schedule, color: Colors.green[700]),
-                                const SizedBox(width: 12),
-                                Text(
-                                  _deliveryEndTime != null
-                                      ? 'End: ${_deliveryEndTime!.format(context)}'
-                                      : 'End Time',
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  const SizedBox(height: AppSpacing.md),
                 ],
-              ),
-            ),
-          ],
-
-          // Weekly Delivery
-          if (_deliverySlotType == ScheduleRecurrenceType.weekly) ...[
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.orange[50],
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.orange[200]!),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.calendar_view_week, color: Colors.orange[700]),
-                      const SizedBox(width: 12),
-                      const Text('Select Delivery Days',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  // Show warning if schedule is weekly
-                  if (_recurrenceType == ScheduleRecurrenceType.weekly || 
-                      _recurrenceType == ScheduleRecurrenceType.customDays) ...[
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.amber[50],
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: Colors.amber[300]!),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.warning_amber, color: Colors.amber[700], size: 16),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Only days selected in schedule are available',
-                              style: TextStyle(fontSize: 11, color: Colors.amber[900]),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _buildDeliveryDayChip(1, 'Mon'),
+                    _buildDeliveryDayChip(2, 'Tue'),
+                    _buildDeliveryDayChip(3, 'Wed'),
+                    _buildDeliveryDayChip(4, 'Thu'),
+                    _buildDeliveryDayChip(5, 'Fri'),
+                    _buildDeliveryDayChip(6, 'Sat'),
+                    _buildDeliveryDayChip(7, 'Sun'),
                   ],
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _buildDeliveryDayChip(1, 'Mon'),
-                      _buildDeliveryDayChip(2, 'Tue'),
-                      _buildDeliveryDayChip(3, 'Wed'),
-                      _buildDeliveryDayChip(4, 'Thu'),
-                      _buildDeliveryDayChip(5, 'Fri'),
-                      _buildDeliveryDayChip(6, 'Sat'),
-                      _buildDeliveryDayChip(7, 'Sun'),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: InkWell(
-                          onTap: () async {
-                            final picked = await showTimePicker(
-                              context: context,
-                              initialTime: _deliveryStartTime ?? const TimeOfDay(hour: 8, minute: 0),
-                            );
-                            if (picked != null) {
-                              setState(() => _deliveryStartTime = picked);
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.orange[300]!),
-                              borderRadius: BorderRadius.circular(8),
-                              color: Colors.white,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.schedule, color: Colors.orange[700]),
-                                const SizedBox(width: 12),
-                                Text(
-                                  _deliveryStartTime != null
-                                      ? 'Start: ${_deliveryStartTime!.format(context)}'
-                                      : 'Start Time',
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: InkWell(
-                          onTap: () async {
-                            final picked = await showTimePicker(
-                              context: context,
-                              initialTime: _deliveryEndTime ?? const TimeOfDay(hour: 18, minute: 0),
-                            );
-                            if (picked != null) {
-                              setState(() => _deliveryEndTime = picked);
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.orange[300]!),
-                              borderRadius: BorderRadius.circular(8),
-                              color: Colors.white,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.schedule, color: Colors.orange[700]),
-                                const SizedBox(width: 12),
-                                Text(
-                                  _deliveryEndTime != null
-                                      ? 'End: ${_deliveryEndTime!.format(context)}'
-                                      : 'End Time',
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                _buildDeliveryTimeFields(),
+              ],
             ),
-          ],
-        ],
-      ),
+          ),
+      ],
+    );
+  }
+
+  /// Start/end delivery time pickers (shared by daily and weekly delivery).
+  Widget _buildDeliveryTimeFields() {
+    return AppFormGrid(
+      minColumnWidth: 180,
+      spacing: AppSpacing.md,
+      runSpacing: AppSpacing.md,
+      children: [
+        _buildPickerTile(
+          icon: Icons.schedule,
+          label: 'Start Time',
+          value: _deliveryStartTime?.format(context),
+          placeholder: 'Start Time',
+          onTap: () async {
+            final picked = await showTimePicker(
+              context: context,
+              initialTime: _deliveryStartTime ?? const TimeOfDay(hour: 8, minute: 0),
+            );
+            if (picked != null) {
+              setState(() => _deliveryStartTime = picked);
+            }
+          },
+        ),
+        _buildPickerTile(
+          icon: Icons.schedule,
+          label: 'End Time',
+          value: _deliveryEndTime?.format(context),
+          placeholder: 'End Time',
+          onTap: () async {
+            final picked = await showTimePicker(
+              context: context,
+              initialTime: _deliveryEndTime ?? const TimeOfDay(hour: 18, minute: 0),
+            );
+            if (picked != null) {
+              setState(() => _deliveryEndTime = picked);
+            }
+          },
+        ),
+      ],
     );
   }
 
@@ -2261,340 +2162,323 @@ class _CreateOperationalScheduleWizardState
     return true;
   }
 
+  // ---------------------------------------------------------------------------
+  // Step 6: Charges
+  // ---------------------------------------------------------------------------
+
   Widget _buildStep6Charges() {
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.purple[50],
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.attach_money, color: Colors.purple[700]),
-                const SizedBox(width: 12),
-                const Text(
-                  'Stage 6: Charges',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87),
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildStepHeader(
+          title: 'Charges',
+          subtitle: 'Optional charges added on top of each order.',
+        ),
+
+        AppSectionCard(
+          title: 'Additional Charges (Optional)',
+          subtitle: 'These charges will be added to each order in this schedule',
+          icon: Icons.receipt_long_outlined,
+          child: AppFormGrid(
+            minColumnWidth: 220,
+            children: [
+              // Delivery Charges
+              TextField(
+                controller: _deliveryChargesController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'Delivery Charges',
+                  hintText: 'Enter delivery charges (₹)',
+                  prefixIcon: Icon(Icons.local_shipping_outlined, size: 20),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          const Text(
-            'Additional Charges (Optional)',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'These charges will be added to each order in this schedule',
-            style: TextStyle(fontSize: 14, color: Colors.grey[600]),
-          ),
-          const SizedBox(height: 24),
-
-          // Delivery Charges
-          TextField(
-            controller: _deliveryChargesController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: 'Delivery Charges',
-              hintText: 'Enter delivery charges (₹)',
-              prefixIcon: const Icon(Icons.local_shipping),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
+                onChanged: (value) {
+                  setState(() {
+                    _deliveryCharges = double.tryParse(value) ?? 0.0;
+                  });
+                },
               ),
-              filled: true,
-              fillColor: Colors.grey[50],
-            ),
-            onChanged: (value) {
-              setState(() {
-                _deliveryCharges = double.tryParse(value) ?? 0.0;
-              });
-            },
-          ),
-          const SizedBox(height: 16),
 
-          // Cleaning Charges
-          TextField(
-            controller: _cleaningChargesController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: 'Cleaning Charges',
-              hintText: 'Enter cleaning charges (₹)',
-              prefixIcon: const Icon(Icons.cleaning_services),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
+              // Cleaning Charges
+              TextField(
+                controller: _cleaningChargesController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'Cleaning Charges',
+                  hintText: 'Enter cleaning charges (₹)',
+                  prefixIcon: Icon(Icons.cleaning_services_outlined, size: 20),
+                ),
+                onChanged: (value) {
+                  setState(() {
+                    _cleaningCharges = double.tryParse(value) ?? 0.0;
+                  });
+                },
               ),
-              filled: true,
-              fillColor: Colors.grey[50],
-            ),
-            onChanged: (value) {
-              setState(() {
-                _cleaningCharges = double.tryParse(value) ?? 0.0;
-              });
-            },
+            ],
           ),
-          const SizedBox(height: 24),
+        ),
 
-          // Summary Card
-          if (_deliveryCharges > 0 || _cleaningCharges > 0)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.blue[50],
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.blue[200]!),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Charges Summary',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                  const SizedBox(height: 12),
-                  if (_deliveryCharges > 0)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('Delivery Charges:'),
-                        Text(
-                          '₹${_deliveryCharges.toStringAsFixed(2)}',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                  if (_cleaningCharges > 0) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('Cleaning Charges:'),
-                        Text(
-                          '₹${_cleaningCharges.toStringAsFixed(2)}',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                  ],
-                  const Divider(height: 24),
+        // Summary Card
+        if (_deliveryCharges > 0 || _cleaningCharges > 0) ...[
+          const SizedBox(height: AppSpacing.lg),
+          AppSectionCard(
+            title: 'Charges Summary',
+            icon: Icons.calculate_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_deliveryCharges > 0)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Total Additional Charges:',
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                      Expanded(
+                        child: Text('Delivery Charges', style: theme.textTheme.bodyMedium),
                       ),
                       Text(
-                        '₹${(_deliveryCharges + _cleaningCharges).toStringAsFixed(2)}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: Colors.blue,
+                        '₹${_deliveryCharges.toStringAsFixed(2)}',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                if (_cleaningCharges > 0) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text('Cleaning Charges', style: theme.textTheme.bodyMedium),
+                      ),
+                      Text(
+                        '₹${_cleaningCharges.toStringAsFixed(2)}',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ],
                   ),
                 ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStep7Summary() {
-    final branchesAsync = ref.watch(branchesStreamProvider);
-    final hubsAsync = ref.watch(hubsStreamProvider);
-
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.purple[50],
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.summarize, color: Colors.purple[700]),
-                const SizedBox(width: 12),
-                const Text(
-                  'Stage 4: Summary',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87),
+                const Divider(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Total Additional Charges',
+                        style: theme.textTheme.titleSmall,
+                      ),
+                    ),
+                    Text(
+                      '₹${(_deliveryCharges + _cleaningCharges).toStringAsFixed(2)}',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 24),
-
-          // Date & Time Section
-          _buildSummarySection(
-            icon: Icons.calendar_today,
-            title: 'Date & Time',
-            children: [
-              _buildSummaryItem('Date',
-                  _selectedDate != null ? DateFormat('dd/MM/yyyy').format(_selectedDate!) : 'Not selected'),
-              _buildSummaryItem('Start Time',
-                  _startTime != null ? '${_startTime!.hour}:${_startTime!.minute}' : 'Not selected'),
-              _buildSummaryItem('End Time',
-                  _endTime != null ? '${_endTime!.hour}:${_endTime!.minute}' : 'Not selected'),
-            ],
-          ),
-
-          // Location Section
-          _buildSummarySection(
-            icon: Icons.location_on,
-            title: 'Location',
-            children: [
-              branchesAsync.when(
-                data: (branches) {
-                  final branch = branches.cast<BranchModel?>().firstWhere(
-                    (b) => b?.id == _selectedBranchId,
-                    orElse: () => null,
-                  );
-                  return _buildSummaryItem('Branch', branch?.name ?? 'Not selected');
-                },
-                loading: () => const SizedBox(),
-                error: (_, __) => const SizedBox(),
-              ),
-              hubsAsync.when(
-                data: (hubs) {
-                  final hub = hubs.cast<HubModel?>().firstWhere(
-                    (h) => h?.id == _selectedHubId,
-                    orElse: () => null,
-                  );
-                  return _buildSummaryItem('Hub', hub?.name ?? 'Not selected');
-                },
-                loading: () => const SizedBox(),
-                error: (_, __) => const SizedBox(),
-              ),
-              _buildSummaryItem('Visibility', _visibilityScope.display),
-              if (_visibilityScope == ScheduleVisibilityScope.selectedApartments)
-                _buildSummaryItem('Apartments',
-                    _selectedApartmentNames.isEmpty ? 'None selected' : _selectedApartmentNames.join(', ')),
-            ],
-          ),
-
-          // Farmers Section
-          _buildSummarySection(
-            icon: Icons.agriculture,
-            title: 'Farmers',
-            children: [
-              _buildSummaryItem('Selected Farmers',
-                  _selectedFarmerNames.isEmpty ? 'None selected' : _selectedFarmerNames.join(', ')),
-            ],
-          ),
-
-          // Products Section
-          _buildSummarySection(
-            icon: Icons.inventory_2,
-            title: 'Products',
-            children: [
-              if (_selectedProducts.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text('No products selected', style: TextStyle(color: Colors.grey[600])),
-                )
-              else
-                ...() {
-                  // Group products by farmer
-                  final groupedProducts = <String, List<ScheduleProductItem>>{};
-                  for (final product in _selectedProducts) {
-                    final farmerName = product.farmerName ?? 'Unknown Farmer';
-                    if (!groupedProducts.containsKey(farmerName)) {
-                      groupedProducts[farmerName] = [];
-                    }
-                    groupedProducts[farmerName]!.add(product);
-                  }
-                  
-                  return groupedProducts.entries.map((entry) {
-                    final farmerName = entry.key;
-                    final farmerProducts = entry.value;
-                    
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.orange[50],
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: Row(
-                              children: [
-                                Icon(Icons.person, size: 16, color: Colors.orange[700]),
-                                const SizedBox(width: 6),
-                                Text(
-                                  farmerName,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.orange[700],
-                                    fontSize: 14,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  '(${farmerProducts.length})',
-                                  style: TextStyle(
-                                    color: Colors.orange[600],
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          ...farmerProducts.map((product) => Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            child: Row(
-                              children: [
-                                const SizedBox(width: 22),
-                                Icon(Icons.circle, size: 6, color: Colors.orange[700]),
-                                const SizedBox(width: 8),
-                                Text(
-                                  product.productName,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: Colors.black87,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '(${product.productCategory})',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.grey[600],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '₹${product.price.toStringAsFixed(0)}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.orange[700],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )),
-                        ],
-                      ),
-                    );
-                  }).toList();
-                }(),
-            ],
-          ),
         ],
-      ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Step 7: Review
+  // ---------------------------------------------------------------------------
+
+  Widget _buildStep7Summary() {
+    final branchesAsync = ref.watch(branchesStreamProvider);
+    final hubsAsync = ref.watch(hubsStreamProvider);
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildStepHeader(
+          title: 'Review & Create',
+          subtitle: 'Check the details below, then create the schedule.',
+        ),
+
+        AppFormGrid(
+          minColumnWidth: 300,
+          children: [
+            // Date & Time Section
+            _buildSummarySection(
+              icon: Icons.calendar_today_outlined,
+              title: 'Date & Time',
+              children: [
+                _buildSummaryItem('Date',
+                    _selectedDate != null ? DateFormat('dd/MM/yyyy').format(_selectedDate!) : 'Not selected',),
+                _buildSummaryItem('Start Time',
+                    _startTime != null ? '${_startTime!.hour}:${_startTime!.minute}' : 'Not selected',),
+                _buildSummaryItem('End Time',
+                    _endTime != null ? '${_endTime!.hour}:${_endTime!.minute}' : 'Not selected',),
+              ],
+            ),
+
+            // Location Section
+            _buildSummarySection(
+              icon: Icons.location_on_outlined,
+              title: 'Location',
+              children: [
+                branchesAsync.when(
+                  data: (branches) {
+                    final branch = branches.cast<BranchModel?>().firstWhere(
+                      (b) => b?.id == _selectedBranchId,
+                      orElse: () => null,
+                    );
+                    return _buildSummaryItem('Branch', branch?.name ?? 'Not selected');
+                  },
+                  loading: () => const SizedBox(),
+                  error: (_, __) => const SizedBox(),
+                ),
+                hubsAsync.when(
+                  data: (hubs) {
+                    final hub = hubs.cast<HubModel?>().firstWhere(
+                      (h) => h?.id == _selectedHubId,
+                      orElse: () => null,
+                    );
+                    return _buildSummaryItem('Hub', hub?.name ?? 'Not selected');
+                  },
+                  loading: () => const SizedBox(),
+                  error: (_, __) => const SizedBox(),
+                ),
+                _buildSummaryItem('Visibility', _visibilityScope.display),
+                if (_visibilityScope == ScheduleVisibilityScope.selectedApartments)
+                  _buildSummaryItem('Apartments',
+                      _selectedApartmentNames.isEmpty ? 'None selected' : _selectedApartmentNames.join(', '),),
+              ],
+            ),
+
+            // Farmers Section
+            AppFormGridItem(
+              fullWidth: true,
+              child: _buildSummarySection(
+                icon: Icons.agriculture_outlined,
+                title: 'Farmers',
+                children: [
+                  _buildSummaryItem('Selected Farmers',
+                      _selectedFarmerNames.isEmpty ? 'None selected' : _selectedFarmerNames.join(', '),),
+                ],
+              ),
+            ),
+
+            // Products Section
+            AppFormGridItem(
+              fullWidth: true,
+              child: _buildSummarySection(
+                icon: Icons.inventory_2_outlined,
+                title: 'Products',
+                children: [
+                  if (_selectedProducts.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text('No products selected', style: theme.textTheme.bodyMedium),
+                    )
+                  else
+                    ...() {
+                      // Group products by farmer
+                      final groupedProducts = <String, List<ScheduleProductItem>>{};
+                      for (final product in _selectedProducts) {
+                        final farmerName = product.farmerName ?? 'Unknown Farmer';
+                        if (!groupedProducts.containsKey(farmerName)) {
+                          groupedProducts[farmerName] = [];
+                        }
+                        groupedProducts[farmerName]!.add(product);
+                      }
+
+                      return groupedProducts.entries.map((entry) {
+                        final farmerName = entry.key;
+                        final farmerProducts = entry.value;
+
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceMuted,
+                            borderRadius: AppRadius.mdAll,
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.person_outline,
+                                    size: 18,
+                                    color: AppColors.textTertiary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      farmerName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  AppStatusBadge(
+                                    label: '${farmerProducts.length}',
+                                    dot: false,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              ...farmerProducts.map((product) => Padding(
+                                padding: const EdgeInsets.only(left: 24, top: 4, bottom: 4),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Text.rich(
+                                        TextSpan(
+                                          text: product.productName,
+                                          style: theme.textTheme.bodyMedium?.copyWith(
+                                            color: AppColors.textPrimary,
+                                          ),
+                                          children: [
+                                            TextSpan(
+                                              text: '  (${product.productCategory})',
+                                              style: theme.textTheme.bodySmall,
+                                            ),
+                                          ],
+                                        ),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '₹${product.price.toStringAsFixed(0)}',
+                                      style: theme.textTheme.bodyMedium?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),),
+                            ],
+                          ),
+                        );
+                      }).toList();
+                    }(),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -2603,54 +2487,20 @@ class _CreateOperationalScheduleWizardState
     required String title,
     required List<Widget> children,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey[200]!),
-      ),
+    return AppSectionCard(
+      title: title,
+      icon: icon,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.grey[50],
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(12),
-                topRight: Radius.circular(12),
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(icon, size: 20, color: Colors.grey[700]),
-                const SizedBox(width: 8),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: children,
-            ),
-          ),
-        ],
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
       ),
     );
   }
 
   Widget _buildSummaryItem(String label, String value) {
+    final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2658,18 +2508,18 @@ class _CreateOperationalScheduleWizardState
             width: 100,
             child: Text(
               label,
-              style: TextStyle(
-                color: Colors.grey[600],
-                fontSize: 13,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.textTertiary,
               ),
             ),
           ),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
+              style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w500,
-                fontSize: 13,
+                color: AppColors.textPrimary,
               ),
             ),
           ),
@@ -2678,336 +2528,350 @@ class _CreateOperationalScheduleWizardState
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // Live summary panel (side panel on wide dialogs, bottom sheet otherwise)
+  // ---------------------------------------------------------------------------
+
   Widget _buildSummaryPanel() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.grey[50],
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey[200]!),
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: _buildSummaryPanelContent(),
+    );
+  }
+
+  Widget _buildPanelSection({
+    required IconData icon,
+    required String title,
+    required List<Widget> children,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                Icon(Icons.summarize, size: 20, color: Colors.blue[700]),
-                const SizedBox(width: 8),
-                const Text(
-                  'Schedule Summary',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87,
-                  ),
+            Icon(icon, size: 16, color: AppColors.textTertiary),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                title.toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.6,
+                  color: AppColors.textTertiary,
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            
-            // Date & Time
-            _buildSummarySection(
-              icon: Icons.calendar_today,
-              title: 'Date & Time',
-              children: [
-                _buildSummaryItem('Date', _selectedDate != null 
-                    ? '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}' 
-                    : 'Not selected'),
-                if (_isFullDay)
-                  _buildSummaryItem('Duration', 'Full Day (24 Hours)')
-                else ...[
-                  _buildSummaryItem('Start Time', _startTime != null 
-                      ? '${_startTime!.hour.toString().padLeft(2, '0')}:${_startTime!.minute.toString().padLeft(2, '0')}' 
-                      : 'Not selected'),
-                  _buildSummaryItem('End Time', _endTime != null 
-                      ? '${_endTime!.hour.toString().padLeft(2, '0')}:${_endTime!.minute.toString().padLeft(2, '0')}' 
-                      : 'Not selected'),
-                ],
-              ],
-            ),
-            
-            const SizedBox(height: 12),
-            
-            // Location
-            _buildSummarySection(
-              icon: Icons.location_on,
-              title: 'Location',
-              children: [
-                _buildSummaryItem('Branch', _selectedBranchName ?? 'Not selected'),
-                _buildSummaryItem('Hub', _selectedHubName ?? 'Not selected'),
-              ],
-            ),
-            
-            const SizedBox(height: 12),
-            
-            // Visibility
-            _buildSummarySection(
-              icon: Icons.visibility,
-              title: 'Visibility',
-              children: [
-                _buildSummaryItem('Scope', _visibilityScope == ScheduleVisibilityScope.entireHub 
-                    ? 'Entire Hub' 
-                    : 'Selected Apartments'),
-                if (_visibilityScope == ScheduleVisibilityScope.selectedApartments)
-                  _buildSummaryItem('Apartments', _selectedApartmentNames.isEmpty 
-                      ? 'None selected' 
-                      : _selectedApartmentNames.join(', ')),
-              ],
-            ),
-            
-            const SizedBox(height: 12),
-            
-            // Recurrence
-            _buildSummarySection(
-              icon: Icons.repeat,
-              title: 'Recurrence',
-              children: [
-                _buildSummaryItem('Type', _recurrenceType.name),
-                if (_recurrenceType != ScheduleRecurrenceType.oneTime)
-                  _buildSummaryItem('End Date', _recurrenceEndDate != null 
-                      ? '${_recurrenceEndDate!.day}/${_recurrenceEndDate!.month}/${_recurrenceEndDate!.year}' 
-                      : 'Not set'),
-                if (_recurrenceType == ScheduleRecurrenceType.customDays && _recurrenceDaysOfWeek.isNotEmpty)
-                  _buildSummaryItem('Days', _recurrenceDaysOfWeek.map((d) {
-                    final dayNames = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-                    return dayNames[d];
-                  }).join(', ')),
-              ],
-            ),
-            
-            const SizedBox(height: 12),
-            
-            // Farmers
-            _buildSummarySection(
-              icon: Icons.agriculture,
-              title: 'Farmers',
-              children: [
-                _buildSummaryItem('Selected', _selectedFarmerNames.isEmpty 
-                    ? 'None selected' 
-                    : '${_selectedFarmerNames.length} farmers'),
-                if (_selectedFarmerNames.isNotEmpty)
-                  ..._selectedFarmerNames.map((name) => Padding(
-                    padding: const EdgeInsets.only(left: 8, top: 4),
-                    child: Row(
-                      children: [
-                        Icon(Icons.circle, size: 4, color: Colors.grey[600]),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            name,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey[700],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  )),
-              ],
-            ),
-            
-            const SizedBox(height: 12),
-            
-            // Products
-            _buildSummarySection(
-              icon: Icons.inventory_2,
-              title: 'Products',
-              children: [
-                _buildSummaryItem('Total', _selectedProducts.isEmpty 
-                    ? 'None selected' 
-                    : '${_selectedProducts.length} products'),
-                if (_selectedProducts.isNotEmpty)
-                  ...() {
-                    final groupedProducts = <String, List<ScheduleProductItem>>{};
-                    for (final product in _selectedProducts) {
-                      final farmerName = product.farmerName ?? 'Unknown Farmer';
-                      if (!groupedProducts.containsKey(farmerName)) {
-                        groupedProducts[farmerName] = [];
-                      }
-                      groupedProducts[farmerName]!.add(product);
-                    }
-                    
-                    return groupedProducts.entries.map((entry) {
-                      final farmerName = entry.key;
-                      final farmerProducts = entry.value;
-                      
-                      return Padding(
-                        padding: const EdgeInsets.only(left: 8, top: 4),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(Icons.person, size: 12, color: Colors.orange[700]),
-                                const SizedBox(width: 6),
-                                Text(
-                                  farmerName,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.orange[700],
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  '(${farmerProducts.length})',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.grey[600],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            ...farmerProducts.map((product) => Padding(
-                              padding: const EdgeInsets.only(left: 18, top: 2),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.circle, size: 4, color: Colors.grey[600]),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      product.productName,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.grey[700],
-                                      ),
-                                    ),
-                                  ),
-                                  Text(
-                                    '₹${product.price.toStringAsFixed(0)}',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.orange[700],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )),
-                          ],
-                        ),
-                      );
-                    }).toList();
-                  }(),
-              ],
-            ),
-            
-            const SizedBox(height: 12),
-            
-            // Delivery Slot
-            _buildSummarySection(
-              icon: Icons.local_shipping,
-              title: 'Delivery Slot',
-              children: [
-                _buildSummaryItem('Type', _deliverySlotType.name),
-                if (_deliverySlotType == ScheduleRecurrenceType.oneTime)
-                  _buildSummaryItem('Delivery Date', _deliveryDate != null 
-                      ? '${_deliveryDate!.day}/${_deliveryDate!.month}/${_deliveryDate!.year}' 
-                      : 'Not selected'),
-                if (_deliverySlotType == ScheduleRecurrenceType.daily) ...[
-                  _buildSummaryItem('Start Time', _deliveryStartTime != null 
-                      ? '${_deliveryStartTime!.hour.toString().padLeft(2, '0')}:${_deliveryStartTime!.minute.toString().padLeft(2, '0')}' 
-                      : 'Not selected'),
-                  _buildSummaryItem('End Time', _deliveryEndTime != null 
-                      ? '${_deliveryEndTime!.hour.toString().padLeft(2, '0')}:${_deliveryEndTime!.minute.toString().padLeft(2, '0')}' 
-                      : 'Not selected'),
-                ],
-                if (_deliverySlotType == ScheduleRecurrenceType.weekly) ...[
-                  _buildSummaryItem('Delivery Days', _deliveryDaysOfWeek.isEmpty 
-                      ? 'None selected' 
-                      : _deliveryDaysOfWeek.map((d) {
-                          final dayNames = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-                          return dayNames[d];
-                        }).join(', ')),
-                  _buildSummaryItem('Start Time', _deliveryStartTime != null 
-                      ? '${_deliveryStartTime!.hour.toString().padLeft(2, '0')}:${_deliveryStartTime!.minute.toString().padLeft(2, '0')}' 
-                      : 'Not selected'),
-                  _buildSummaryItem('End Time', _deliveryEndTime != null 
-                      ? '${_deliveryEndTime!.hour.toString().padLeft(2, '0')}:${_deliveryEndTime!.minute.toString().padLeft(2, '0')}' 
-                      : 'Not selected'),
-                ],
-              ],
+              ),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: AppSpacing.xs),
+        ...children,
+      ],
     );
   }
 
-  Widget _buildSummaryRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text('$label:',
-                style: const TextStyle(fontWeight: FontWeight.bold)),
-          ),
-          Expanded(child: Text(value)),
-        ],
-      ),
+  Widget _buildSummaryPanelContent() {
+    final theme = Theme.of(context);
+    const sectionGap = Padding(
+      padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+      child: Divider(height: 1),
     );
-  }
 
-  Widget _buildNavigationButtons() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_currentStep > 0)
-          ElevatedButton(
-            onPressed: () {
-              setState(() => _currentStep--);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.grey[600],
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
+        Row(
+          children: [
+            const Icon(Icons.summarize_outlined, size: 20, color: AppColors.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('Schedule Summary', style: theme.textTheme.titleMedium),
             ),
-            child: const Text('Back'),
-          ),
-        if (_currentStep == 0) const SizedBox(),
-        if (_currentStep < 6)
-          ElevatedButton(
-            onPressed: _canProceed() ? () => setState(() => _currentStep++) : null,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _canProceed() ? Colors.blue : Colors.grey[300],
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: const Text('Next'),
-          ),
-        if (_currentStep == 6)
-          ElevatedButton(
-            onPressed: (_canSubmit() && !_isCreatingSchedule) ? _submitSchedule : null,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _canSubmit() ? Colors.green : Colors.grey[300],
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: _isCreatingSchedule
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+
+        // Date & Time
+        _buildPanelSection(
+          icon: Icons.calendar_today_outlined,
+          title: 'Date & Time',
+          children: [
+            _buildSummaryItem('Date', _selectedDate != null
+                ? '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}'
+                : 'Not selected',),
+            if (_isFullDay)
+              _buildSummaryItem('Duration', 'Full Day (24 Hours)')
+            else ...[
+              _buildSummaryItem('Start Time', _startTime != null
+                  ? '${_startTime!.hour.toString().padLeft(2, '0')}:${_startTime!.minute.toString().padLeft(2, '0')}'
+                  : 'Not selected',),
+              _buildSummaryItem('End Time', _endTime != null
+                  ? '${_endTime!.hour.toString().padLeft(2, '0')}:${_endTime!.minute.toString().padLeft(2, '0')}'
+                  : 'Not selected',),
+            ],
+          ],
+        ),
+
+        sectionGap,
+
+        // Location
+        _buildPanelSection(
+          icon: Icons.location_on_outlined,
+          title: 'Location',
+          children: [
+            _buildSummaryItem('Branch', _selectedBranchName ?? 'Not selected'),
+            _buildSummaryItem('Hub', _selectedHubName ?? 'Not selected'),
+          ],
+        ),
+
+        sectionGap,
+
+        // Visibility
+        _buildPanelSection(
+          icon: Icons.visibility_outlined,
+          title: 'Visibility',
+          children: [
+            _buildSummaryItem('Scope', _visibilityScope == ScheduleVisibilityScope.entireHub
+                ? 'Entire Hub'
+                : 'Selected Apartments',),
+            if (_visibilityScope == ScheduleVisibilityScope.selectedApartments)
+              _buildSummaryItem('Apartments', _selectedApartmentNames.isEmpty
+                  ? 'None selected'
+                  : _selectedApartmentNames.join(', '),),
+          ],
+        ),
+
+        sectionGap,
+
+        // Recurrence
+        _buildPanelSection(
+          icon: Icons.repeat,
+          title: 'Recurrence',
+          children: [
+            _buildSummaryItem('Type', _recurrenceType.name),
+            if (_recurrenceType != ScheduleRecurrenceType.oneTime)
+              _buildSummaryItem('End Date', _recurrenceEndDate != null
+                  ? '${_recurrenceEndDate!.day}/${_recurrenceEndDate!.month}/${_recurrenceEndDate!.year}'
+                  : 'Not set',),
+            if (_recurrenceType == ScheduleRecurrenceType.customDays && _recurrenceDaysOfWeek.isNotEmpty)
+              _buildSummaryItem('Days', _recurrenceDaysOfWeek.map((d) {
+                final dayNames = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                return dayNames[d];
+              }).join(', '),),
+          ],
+        ),
+
+        sectionGap,
+
+        // Farmers
+        _buildPanelSection(
+          icon: Icons.agriculture_outlined,
+          title: 'Farmers',
+          children: [
+            _buildSummaryItem('Selected', _selectedFarmerNames.isEmpty
+                ? 'None selected'
+                : '${_selectedFarmerNames.length} farmers',),
+            if (_selectedFarmerNames.isNotEmpty)
+              ..._selectedFarmerNames.map((name) => Padding(
+                padding: const EdgeInsets.only(left: 8, top: 4),
+                child: Row(
+                  children: [
+                    const Icon(Icons.circle, size: 4, color: AppColors.textMuted),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
                     ),
-                  )
-                : const Text('Create Schedule'),
+                  ],
+                ),
+              ),),
+          ],
+        ),
+
+        sectionGap,
+
+        // Products
+        _buildPanelSection(
+          icon: Icons.inventory_2_outlined,
+          title: 'Products',
+          children: [
+            _buildSummaryItem('Total', _selectedProducts.isEmpty
+                ? 'None selected'
+                : '${_selectedProducts.length} products',),
+            if (_selectedProducts.isNotEmpty)
+              ...() {
+                final groupedProducts = <String, List<ScheduleProductItem>>{};
+                for (final product in _selectedProducts) {
+                  final farmerName = product.farmerName ?? 'Unknown Farmer';
+                  if (!groupedProducts.containsKey(farmerName)) {
+                    groupedProducts[farmerName] = [];
+                  }
+                  groupedProducts[farmerName]!.add(product);
+                }
+
+                return groupedProducts.entries.map((entry) {
+                  final farmerName = entry.key;
+                  final farmerProducts = entry.value;
+
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 8, top: 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.person_outline, size: 14, color: AppColors.textTertiary),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '$farmerName (${farmerProducts.length})',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        ...farmerProducts.map((product) => Padding(
+                          padding: const EdgeInsets.only(left: 20, top: 2),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  product.productName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                '₹${product.price.toStringAsFixed(0)}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),),
+                      ],
+                    ),
+                  );
+                }).toList();
+              }(),
+          ],
+        ),
+
+        sectionGap,
+
+        // Delivery Slot
+        _buildPanelSection(
+          icon: Icons.local_shipping_outlined,
+          title: 'Delivery Slot',
+          children: [
+            _buildSummaryItem('Type', _deliverySlotType.name),
+            if (_deliverySlotType == ScheduleRecurrenceType.oneTime)
+              _buildSummaryItem('Delivery Date', _deliveryDate != null
+                  ? '${_deliveryDate!.day}/${_deliveryDate!.month}/${_deliveryDate!.year}'
+                  : 'Not selected',),
+            if (_deliverySlotType == ScheduleRecurrenceType.daily) ...[
+              _buildSummaryItem('Start Time', _deliveryStartTime != null
+                  ? '${_deliveryStartTime!.hour.toString().padLeft(2, '0')}:${_deliveryStartTime!.minute.toString().padLeft(2, '0')}'
+                  : 'Not selected',),
+              _buildSummaryItem('End Time', _deliveryEndTime != null
+                  ? '${_deliveryEndTime!.hour.toString().padLeft(2, '0')}:${_deliveryEndTime!.minute.toString().padLeft(2, '0')}'
+                  : 'Not selected',),
+            ],
+            if (_deliverySlotType == ScheduleRecurrenceType.weekly) ...[
+              _buildSummaryItem('Delivery Days', _deliveryDaysOfWeek.isEmpty
+                  ? 'None selected'
+                  : _deliveryDaysOfWeek.map((d) {
+                      final dayNames = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                      return dayNames[d];
+                    }).join(', '),),
+              _buildSummaryItem('Start Time', _deliveryStartTime != null
+                  ? '${_deliveryStartTime!.hour.toString().padLeft(2, '0')}:${_deliveryStartTime!.minute.toString().padLeft(2, '0')}'
+                  : 'Not selected',),
+              _buildSummaryItem('End Time', _deliveryEndTime != null
+                  ? '${_deliveryEndTime!.hour.toString().padLeft(2, '0')}:${_deliveryEndTime!.minute.toString().padLeft(2, '0')}'
+                  : 'Not selected',),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Footer
+  // ---------------------------------------------------------------------------
+
+  Widget _buildNavigationButtons({bool compact = false}) {
+    final backButton = OutlinedButton.icon(
+      onPressed: () {
+        setState(() => _currentStep--);
+      },
+      icon: const Icon(Icons.arrow_back, size: 18),
+      label: const Text('Back'),
+    );
+    final nextButton = ElevatedButton(
+      onPressed: _canProceed() ? () => setState(() => _currentStep++) : null,
+      child: const Text('Next'),
+    );
+    final createButton = ElevatedButton(
+      onPressed: (_canSubmit() && !_isCreatingSchedule) ? _submitSchedule : null,
+      child: _isCreatingSchedule
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Text('Create Schedule'),
+    );
+
+    if (compact) {
+      return Row(
+        children: [
+          if (_currentStep > 0) ...[
+            Expanded(child: backButton),
+            const SizedBox(width: AppSpacing.sm),
+          ],
+          if (_currentStep < 6) Expanded(child: nextButton),
+          if (_currentStep == 6) Expanded(child: createButton),
+        ],
+      );
+    }
+
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            'Step ${_currentStep + 1} of ${_stepLabels.length}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textTertiary,
+                ),
           ),
+        ),
+        if (_currentStep > 0) ...[
+          backButton,
+          const SizedBox(width: AppSpacing.sm),
+        ],
+        if (_currentStep < 6) nextButton,
+        if (_currentStep == 6) createButton,
       ],
     );
   }

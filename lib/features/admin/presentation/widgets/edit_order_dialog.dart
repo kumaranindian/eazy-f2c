@@ -1,16 +1,15 @@
-import 'dart:math' as math;
-
-import 'package:flutter/material.dart';
-import 'package:f2c/core/utils/image_url_helper.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:f2c/features/customer/models/order_model.dart';
+import 'package:f2c/core/utils/image_url_helper.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/features/admin/models/product_model.dart';
-import 'package:f2c/features/admin/utils/order_item_utils.dart';
-import 'package:f2c/features/admin/providers/product_providers.dart';
 import 'package:f2c/features/admin/providers/farmer_providers.dart';
+import 'package:f2c/features/admin/providers/product_providers.dart';
+import 'package:f2c/features/admin/utils/order_item_utils.dart';
+import 'package:f2c/features/customer/models/order_model.dart';
 import 'package:f2c/features/customer/services/bill_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class EditOrderDialog extends ConsumerStatefulWidget {
   final OrderModel order;
@@ -50,27 +49,9 @@ class _EditOrderDialogState extends ConsumerState<EditOrderDialog> {
         for (final farmer in farmers) farmer.id: farmer.effectiveName,
       };
     });
-    final screenSize = MediaQuery.of(context).size;
-    final isMobile = screenSize.width < 600;
-    final horizontalInset = isMobile ? 16.0 : 40.0;
-    // Desktop keeps the existing 900px-wide, 700px-tall dialog; mobile uses
-    // almost the full viewport with safe margins instead of the old fixed
-    // size, which was wider and taller than most phone viewports.
-    final maxDialogWidth = isMobile
-        ? screenSize.width - horizontalInset * 2
-        : math.min(900.0, screenSize.width - horizontalInset * 2);
-    final maxDialogHeight = math.min(700.0, screenSize.height * 0.9);
 
     final saveButton = ElevatedButton(
       onPressed: _isSaving ? null : _saveChanges,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF2196F3),
-        foregroundColor: Colors.white,
-        padding: EdgeInsets.symmetric(
-          horizontal: isMobile ? 16 : 32,
-          vertical: isMobile ? 12 : 16,
-        ),
-      ),
       child: _isSaving
           ? const SizedBox(
               width: 20,
@@ -83,174 +64,207 @@ class _EditOrderDialogState extends ConsumerState<EditOrderDialog> {
           : const Text('Save Changes'),
     );
 
-    final totalsColumn = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Subtotal: ₹${_calculateSubtotal().toStringAsFixed(2)}',
-          style: const TextStyle(fontSize: 14),
+    return AppDialog(
+      title: 'Edit Order #${widget.order.id.substring(0, 8).toUpperCase()}',
+      subtitle: 'Customer: ${widget.order.customerName}',
+      icon: Icons.edit_outlined,
+      iconTone: AppTone.info,
+      maxWidth: 900,
+      onClose: () => Navigator.pop(context),
+      actions: [
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
         ),
-        if (widget.order.deliveryCharges > 0)
-          Text(
-            'Delivery Charges: ₹${widget.order.deliveryCharges.toStringAsFixed(2)}',
-            style: const TextStyle(fontSize: 14),
-          ),
-        if (widget.order.cleaningCharges > 0)
-          Text(
-            'Cleaning Charges: ₹${widget.order.cleaningCharges.toStringAsFixed(2)}',
-            style: const TextStyle(fontSize: 14),
-          ),
-        const SizedBox(height: 8),
-        Text(
-          'Grand Total: ₹${_calculateGrandTotal().toStringAsFixed(2)}',
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF4CAF50),
-          ),
-        ),
+        saveButton,
       ],
-    );
-
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: horizontalInset,
-        vertical: 24,
-      ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: maxDialogWidth,
-          maxHeight: maxDialogHeight,
-        ),
-        child: Padding(
-          padding: EdgeInsets.all(isMobile ? 16 : 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Order Items Section
+          Row(
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.edit, color: Color(0xFF2196F3)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Edit Order #${widget.order.id.substring(0, 8).toUpperCase()}',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Customer: ${widget.order.customerName}',
-                style: TextStyle(fontSize: 14, color: Colors.grey[600]),
-              ),
-              const SizedBox(height: 16),
-              const Divider(),
-              const SizedBox(height: 16),
-
-              // Order Items Section
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Text(
-                          'Order Items',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const Spacer(),
-                        ElevatedButton.icon(
-                          onPressed: () =>
-                              _showAddProductDialog(productsAsync),
-                          icon: const Icon(Icons.add, size: 18),
-                          label: const Text('Add Product'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF4CAF50),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Expanded(
-                      child: _items.isEmpty
-                          ? Center(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.shopping_cart_outlined,
-                                    size: 64,
-                                    color: Colors.grey[300],
-                                  ),
-                                  const SizedBox(height: 16),
-                                  Text(
-                                    'No items in order',
-                                    style: TextStyle(color: Colors.grey[600]),
-                                  ),
-                                ],
-                              ),
-                            )
-                          : ListView.builder(
-                              itemCount: _items.length,
-                              itemBuilder: (context, index) {
-                                return _buildItemCard(
-                                  _items[index],
-                                  index,
-                                  isMobile,
-                                );
-                              },
-                            ),
-                    ),
-                  ],
+                child: Text(
+                  'Order Items',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
-
-              const Divider(),
-              const SizedBox(height: 16),
-
-              // Summary and Actions
-              if (isMobile)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    totalsColumn,
-                    const SizedBox(height: 16),
-                    saveButton,
-                  ],
-                )
-              else
-                Row(
-                  children: [
-                    Expanded(child: totalsColumn),
-                    const SizedBox(width: 24),
-                    saveButton,
-                  ],
-                ),
+              const SizedBox(width: AppSpacing.md),
+              OutlinedButton.icon(
+                onPressed: () => _showAddProductDialog(productsAsync),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add Product'),
+              ),
             ],
           ),
-        ),
+          const SizedBox(height: AppSpacing.md),
+          if (_items.isEmpty)
+            Container(
+              decoration: BoxDecoration(
+                borderRadius: AppRadius.lgAll,
+                border: Border.all(color: AppColors.border),
+              ),
+              child: const AppEmptyState(
+                title: 'No items in order',
+                icon: Icons.shopping_cart_outlined,
+                compact: true,
+              ),
+            )
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final asTable = constraints.maxWidth >= 600;
+                return Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: AppRadius.lgAll,
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (asTable) _buildItemsTableHeader(),
+                      for (var index = 0; index < _items.length; index++)
+                        _buildItemCard(
+                          _items[index],
+                          index,
+                          !asTable,
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          const SizedBox(height: AppSpacing.lg),
+
+          // Summary
+          Align(
+            alignment: Alignment.centerRight,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: _buildTotals(),
+            ),
+          ),
+        ],
       ),
     );
   }
+
+  Widget _buildTotals() {
+    Widget line(String label, double value) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+            Text(
+              '₹${value.toStringAsFixed(2)}',
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          line('Subtotal', _calculateSubtotal()),
+          if (widget.order.deliveryCharges > 0)
+            line('Delivery Charges', widget.order.deliveryCharges),
+          if (widget.order.cleaningCharges > 0)
+            line('Cleaning Charges', widget.order.cleaningCharges),
+          const Divider(),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Grand Total',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              Text(
+                '₹${_calculateGrandTotal().toStringAsFixed(2)}',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildItemsTableHeader() {
+    Widget cell(String text, {TextAlign align = TextAlign.left}) => Text(
+          text.toUpperCase(),
+          textAlign: align,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.5,
+            color: AppColors.textTertiary,
+          ),
+        );
+
+    return Container(
+      color: AppColors.surfaceMuted,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: 10,
+      ),
+      child: Row(
+        children: [
+          Expanded(flex: 3, child: cell('Product')),
+          const SizedBox(width: AppSpacing.lg),
+          SizedBox(
+            width: _qtyColumnWidth,
+            child: cell('Quantity', align: TextAlign.center),
+          ),
+          const SizedBox(width: AppSpacing.lg),
+          SizedBox(width: 80, child: cell('Price', align: TextAlign.right)),
+          const SizedBox(width: AppSpacing.lg),
+          SizedBox(width: 100, child: cell('Total', align: TextAlign.right)),
+          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: 40),
+        ],
+      ),
+    );
+  }
+
+  static const double _qtyColumnWidth = 160;
 
   Widget _buildItemCard(OrderItem item, int index, bool isMobile) {
     // A larger minimum tap target than the icons' visual size, so +/- are
@@ -263,30 +277,41 @@ class _EditOrderDialogState extends ConsumerState<EditOrderDialog> {
       children: [
         Text(
           item.productName,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         Text(
           item.productCategory,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 12,
-            color: Colors.grey[600],
+            color: AppColors.textTertiary,
           ),
         ),
         if (farmerName != null) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Row(
             children: [
-              Icon(Icons.agriculture, size: 12, color: Colors.green[700]),
+              const Icon(
+                Icons.agriculture_outlined,
+                size: 12,
+                color: AppColors.primary,
+              ),
               const SizedBox(width: 4),
-              Text(
-                farmerName,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Colors.green[700],
+              Flexible(
+                child: Text(
+                  farmerName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.primary,
+                  ),
                 ),
               ),
             ],
@@ -297,8 +322,9 @@ class _EditOrderDialogState extends ConsumerState<EditOrderDialog> {
 
     final quantityControl = Container(
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey[300]!),
-        borderRadius: BorderRadius.circular(8),
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.borderStrong),
+        borderRadius: AppRadius.mdAll,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -310,12 +336,16 @@ class _EditOrderDialogState extends ConsumerState<EditOrderDialog> {
             constraints: stepButtonConstraints,
           ),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            constraints: const BoxConstraints(minWidth: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            alignment: Alignment.center,
+            height: 40,
             child: Text(
               item.formattedQuantity,
               style: const TextStyle(
                 fontSize: 14,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
               ),
             ),
           ),
@@ -329,101 +359,127 @@ class _EditOrderDialogState extends ConsumerState<EditOrderDialog> {
       ),
     );
 
+    final removeButton = IconButton(
+      icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.error),
+      onPressed: () => _removeItem(index),
+      tooltip: 'Remove',
+    );
+
+    final rowDecoration = BoxDecoration(
+      border: index == 0
+          ? null
+          : const Border(top: BorderSide(color: AppColors.border)),
+    );
+
     if (isMobile) {
-      return Card(
-        margin: const EdgeInsets.only(bottom: 12),
-        elevation: 1,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: productInfo),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.red),
-                    onPressed: () => _removeItem(index),
-                    tooltip: 'Remove',
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
+      return Container(
+        decoration: rowDecoration,
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.xs,
+          AppSpacing.md,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: productInfo),
+                removeButton,
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.sm),
+              child: Row(
                 children: [
                   quantityControl,
-                  const Spacer(),
-                  Text(
-                    '₹${item.price.toStringAsFixed(2)} each',
-                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '₹${item.price.toStringAsFixed(2)} each',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textTertiary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Total: ₹${item.totalPrice.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  'Total: ₹${item.totalPrice.toStringAsFixed(2)}',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF4CAF50),
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
     }
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      elevation: 1,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Expanded(flex: 3, child: productInfo),
-            const SizedBox(width: 16),
-            quantityControl,
-            const SizedBox(width: 16),
+    return Container(
+      decoration: rowDecoration,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+      ),
+      child: Row(
+        children: [
+          Expanded(flex: 3, child: productInfo),
+          const SizedBox(width: AppSpacing.lg),
+          SizedBox(
+            width: _qtyColumnWidth,
+            child: Center(
+              child: FittedBox(fit: BoxFit.scaleDown, child: quantityControl),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.lg),
 
-            // Price
-            SizedBox(
-              width: 80,
-              child: Text(
-                '₹${item.price.toStringAsFixed(2)}',
-                style: const TextStyle(fontSize: 14),
-                textAlign: TextAlign.right,
+          // Price
+          SizedBox(
+            width: 80,
+            child: Text(
+              '₹${item.price.toStringAsFixed(2)}',
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.textSecondary,
               ),
+              textAlign: TextAlign.right,
             ),
-            const SizedBox(width: 16),
+          ),
+          const SizedBox(width: AppSpacing.lg),
 
-            // Total
-            SizedBox(
-              width: 100,
-              child: Text(
-                '₹${item.totalPrice.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF4CAF50),
-                ),
-                textAlign: TextAlign.right,
+          // Total
+          SizedBox(
+            width: 100,
+            child: Text(
+              '₹${item.totalPrice.toStringAsFixed(2)}',
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
               ),
+              textAlign: TextAlign.right,
             ),
-            const SizedBox(width: 16),
+          ),
+          const SizedBox(width: AppSpacing.sm),
 
-            // Remove Button
-            IconButton(
-              icon: const Icon(Icons.delete_outline, color: Colors.red),
-              onPressed: () => _removeItem(index),
-              tooltip: 'Remove',
-            ),
-          ],
-        ),
+          // Remove Button
+          removeButton,
+        ],
       ),
     );
   }
@@ -452,7 +508,9 @@ class _EditOrderDialogState extends ConsumerState<EditOrderDialog> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Remove Item'),
-        content: Text('Are you sure you want to remove ${_items[index].productName}?'),
+        content: Text(
+          'Are you sure you want to remove ${_items[index].productName}?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -465,7 +523,7 @@ class _EditOrderDialogState extends ConsumerState<EditOrderDialog> {
               });
               Navigator.pop(context);
             },
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
             child: const Text('Remove'),
           ),
         ],
@@ -516,9 +574,9 @@ class _EditOrderDialogState extends ConsumerState<EditOrderDialog> {
   }
 
   double _calculateGrandTotal() {
-    return _calculateSubtotal() + 
-           widget.order.deliveryCharges + 
-           widget.order.cleaningCharges;
+    return _calculateSubtotal() +
+        widget.order.deliveryCharges +
+        widget.order.cleaningCharges;
   }
 
   Future<void> _saveChanges() async {
@@ -526,7 +584,7 @@ class _EditOrderDialogState extends ConsumerState<EditOrderDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Order must have at least one item'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppColors.error,
         ),
       );
       return;
@@ -569,7 +627,7 @@ class _EditOrderDialogState extends ConsumerState<EditOrderDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Order and bill updated successfully'),
-          backgroundColor: Colors.green,
+          backgroundColor: AppColors.success,
         ),
       );
     } catch (e) {
@@ -578,7 +636,7 @@ class _EditOrderDialogState extends ConsumerState<EditOrderDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error updating order: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppColors.error,
         ),
       );
     } finally {
@@ -617,217 +675,213 @@ class _AddProductDialogState extends State<_AddProductDialog> {
              product.category.toLowerCase().contains(_searchQuery.toLowerCase());
     }).toList();
 
-    final screenSize = MediaQuery.of(context).size;
-    final isMobile = screenSize.width < 600;
-    final horizontalInset = isMobile ? 16.0 : 40.0;
-    final maxDialogWidth = isMobile
-        ? screenSize.width - horizontalInset * 2
-        : math.min(600.0, screenSize.width - horizontalInset * 2);
-    final maxDialogHeight = math.min(500.0, screenSize.height * 0.9);
+    final isMobile = context.isPhone;
 
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: horizontalInset,
-        vertical: 24,
-      ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: maxDialogWidth,
-          maxHeight: maxDialogHeight,
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Search
+        AppSearchField(
+          onChanged: (value) => setState(() => _searchQuery = value),
+          hintText: 'Search products...',
         ),
-        child: Padding(
-          padding: EdgeInsets.all(isMobile ? 16 : 24),
-          child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.add_shopping_cart, color: Color(0xFF4CAF50)),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Add Product',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+        const SizedBox(height: AppSpacing.md),
+
+        // Product List
+        Expanded(
+          child: ListView.builder(
+            itemCount: filteredProducts.length,
+            itemBuilder: (context, index) {
+              final product = filteredProducts[index];
+              final isSelected = _selectedProduct?.id == product.id;
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Card(
+                  color: isSelected ? AppColors.primarySubtle : null,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRadius.lgAll,
+                    side: BorderSide(
+                      color: isSelected ? AppColors.primary : AppColors.border,
+                    ),
                   ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            
-            // Search
-            TextField(
-              onChanged: (value) => setState(() => _searchQuery = value),
-              decoration: InputDecoration(
-                hintText: 'Search products...',
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                filled: true,
-                fillColor: Colors.grey[50],
-              ),
-            ),
-            const SizedBox(height: 16),
-            
-            // Product List
-            Expanded(
-              child: ListView.builder(
-                itemCount: filteredProducts.length,
-                itemBuilder: (context, index) {
-                  final product = filteredProducts[index];
-                  final isSelected = _selectedProduct?.id == product.id;
-                  
-                  return Card(
-                    color: isSelected ? const Color(0xFF4CAF50).withOpacity(0.1) : null,
-                    child: ListTile(
-                      leading: product.imageUrl != null
-                          ? ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: Image.network(
-                                ImageUrlHelper.getSafeImageUrl(product.imageUrl),
-                                width: 50,
-                                height: 50,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Container(
-                                  width: 50,
-                                  height: 50,
-                                  color: Colors.grey[200],
-                                  child: const Icon(Icons.image_not_supported),
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    leading: product.imageUrl != null
+                        ? ClipRRect(
+                            borderRadius: AppRadius.mdAll,
+                            child: Image.network(
+                              ImageUrlHelper.getSafeImageUrl(product.imageUrl),
+                              width: 44,
+                              height: 44,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                width: 44,
+                                height: 44,
+                                color: AppColors.neutralSoft,
+                                child: const Icon(
+                                  Icons.image_not_supported_outlined,
+                                  size: 20,
+                                  color: AppColors.textMuted,
                                 ),
                               ),
-                            )
-                          : Container(
-                              width: 50,
-                              height: 50,
-                              decoration: BoxDecoration(
-                                color: Colors.grey[200],
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Icon(Icons.shopping_bag),
                             ),
-                      title: Text(product.displayName),
-                      subtitle: Text('${product.category} • ₹${product.price.toStringAsFixed(2)}/${product.unit}'),
-                      trailing: isSelected
-                          ? const Icon(Icons.check_circle, color: Color(0xFF4CAF50))
-                          : null,
-                      onTap: () {
-                        setState(() {
-                          _selectedProduct = product;
-                          _quantity = 1.0;
-                        });
-                      },
-                    ),
-                  );
-                },
-              ),
-            ),
-            
-            if (_selectedProduct != null) ...[
-              const Divider(),
-              const SizedBox(height: 16),
-              Builder(builder: (context) {
-                final nameAndPrice = Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      _selectedProduct!.displayName,
+                          )
+                        : Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: AppColors.neutralSoft,
+                              borderRadius: AppRadius.mdAll,
+                            ),
+                            child: const Icon(
+                              Icons.shopping_bag_outlined,
+                              size: 20,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                    title: Text(
+                      product.displayName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                    Text(
-                      '₹${_selectedProduct!.price.toStringAsFixed(2)} per ${_selectedProduct!.unit}',
-                      style: TextStyle(color: Colors.grey[600]),
+                    subtitle: Text(
+                      '${product.category} • ₹${product.price.toStringAsFixed(2)}/${product.unit}',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textTertiary,
+                      ),
                     ),
-                  ],
-                );
-
-                final quantityStepper = Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey[300]!),
-                    borderRadius: BorderRadius.circular(8),
+                    trailing: isSelected
+                        ? const Icon(Icons.check_circle, color: AppColors.primary)
+                        : null,
+                    onTap: () {
+                      setState(() {
+                        _selectedProduct = product;
+                        _quantity = 1.0;
+                      });
+                    },
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.remove),
-                        onPressed: () {
-                          setState(() {
-                            if (_quantity > 0.25) _quantity -= 0.25;
-                          });
-                        },
-                      ),
-                      Text(
-                        _quantity.toString(),
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.add),
-                        onPressed: () {
-                          setState(() {
-                            _quantity += 0.25;
-                          });
-                        },
-                      ),
-                    ],
+                ),
+              );
+            },
+          ),
+        ),
+
+        if (_selectedProduct != null) ...[
+          const Divider(),
+          const SizedBox(height: AppSpacing.md),
+          Builder(builder: (context) {
+            final nameAndPrice = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _selectedProduct!.displayName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '₹${_selectedProduct!.price.toStringAsFixed(2)} per ${_selectedProduct!.unit}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textTertiary,
                   ),
-                );
+                ),
+              ],
+            );
 
-                final addButton = ElevatedButton(
-                  onPressed: () {
-                    widget.onProductAdded(_selectedProduct!, _quantity);
-                    Navigator.pop(context);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4CAF50),
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text('Add to Order'),
-                );
-
-                if (isMobile) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      nameAndPrice,
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          quantityStepper,
-                          const Spacer(),
-                          addButton,
-                        ],
-                      ),
-                    ],
-                  );
-                }
-
-                return Row(
-                  children: [
-                    Expanded(child: nameAndPrice),
-                    const SizedBox(width: 16),
-                    quantityStepper,
-                    const SizedBox(width: 16),
-                    addButton,
-                  ],
-                );
-              },
+            final quantityStepper = Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.borderStrong),
+                borderRadius: AppRadius.mdAll,
               ),
-            ],
-          ],
-        ),
-        ),
-      ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.remove, size: 18),
+                    onPressed: () {
+                      setState(() {
+                        if (_quantity > 0.25) _quantity -= 0.25;
+                      });
+                    },
+                  ),
+                  Text(
+                    _quantity.toString(),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.add, size: 18),
+                    onPressed: () {
+                      setState(() {
+                        _quantity += 0.25;
+                      });
+                    },
+                  ),
+                ],
+              ),
+            );
+
+            final addButton = ElevatedButton(
+              onPressed: () {
+                widget.onProductAdded(_selectedProduct!, _quantity);
+                Navigator.pop(context);
+              },
+              child: const Text('Add to Order'),
+            );
+
+            if (isMobile) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  nameAndPrice,
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    children: [
+                      quantityStepper,
+                      const Spacer(),
+                      addButton,
+                    ],
+                  ),
+                ],
+              );
+            }
+
+            return Row(
+              children: [
+                Expanded(child: nameAndPrice),
+                const SizedBox(width: AppSpacing.lg),
+                quantityStepper,
+                const SizedBox(width: AppSpacing.lg),
+                addButton,
+              ],
+            );
+          },
+          ),
+        ],
+      ],
+    );
+
+    return AppDialog(
+      title: 'Add Product',
+      icon: Icons.add_shopping_cart_outlined,
+      maxWidth: 600,
+      scrollable: false,
+      onClose: () => Navigator.pop(context),
+      // The product list scrolls inside a fixed-height body on desktop; on
+      // phones the full-screen dialog gives it the whole viewport.
+      child: isMobile ? content : SizedBox(height: 440, child: content),
     );
   }
 }

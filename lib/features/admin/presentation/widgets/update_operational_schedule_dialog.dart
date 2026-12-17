@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/features/admin/models/farmer_model.dart';
 import 'package:f2c/features/admin/models/operational_schedule_model.dart';
 import 'package:f2c/features/admin/models/product_model.dart';
@@ -49,152 +50,220 @@ class _UpdateOperationalScheduleDialogState
     final farmersAsync = ref.watch(farmersStreamProvider);
     final productsAsync = ref.watch(productsStreamProvider);
 
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Container(
-        width: 1000,
-        height: 700,
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Update Schedule - Add Farmers & Products',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              widget.schedule.scheduleName,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${widget.schedule.branchName} - ${widget.schedule.hubName}',
-              style: TextStyle(
-                fontSize: 16,
-                color: Colors.grey[700],
-              ),
-            ),
-            const SizedBox(height: 16),
-            const SizedBox(height: 24),
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Left: Existing products
-                  Expanded(
-                    child: _buildExistingProductsSection(),
-                  ),
-                  const SizedBox(width: 24),
-                  // Right: Add new products
-                  Expanded(
-                    child: _buildAddProductsSection(farmersAsync, productsAsync),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancel'),
-                ),
-                const SizedBox(width: 16),
-                ElevatedButton(
-                  onPressed: _isUpdating || _pendingProducts.isEmpty ? null : _updateSchedule,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 12,
-                    ),
-                  ),
-                  child: _isUpdating
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                          ),
-                        )
-                      : const Text('Add to Schedule'),
-                ),
-              ],
-            ),
-          ],
+    return AppDialog(
+      title: 'Update Schedule',
+      subtitle: 'Add farmers & products',
+      icon: Icons.event_note_outlined,
+      maxWidth: 1040,
+      scrollable: false,
+      bodyPadding: EdgeInsets.zero,
+      actions: [
+        OutlinedButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
         ),
+        ElevatedButton(
+          onPressed: _isUpdating || _pendingProducts.isEmpty ? null : _updateSchedule,
+          child: _isUpdating
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  ),
+                )
+              : const Text('Add to Schedule'),
+        ),
+      ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Side-by-side panels need both width and height; short laptop
+          // screens fall back to the stacked, scrolling layout.
+          final wide =
+              constraints.maxWidth >= 760 && constraints.maxHeight >= 600;
+          final pad = wide ? AppSpacing.xl : AppSpacing.lg;
+
+          if (wide) {
+            return SizedBox(
+              height: 620,
+              child: Padding(
+                padding: EdgeInsets.all(pad),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildScheduleSummary(),
+                    const SizedBox(height: AppSpacing.lg),
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Left: Existing products
+                          Expanded(
+                            child: _buildPanel(
+                              _buildExistingProductsSection(fill: true),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.lg),
+                          // Right: Add new products
+                          Expanded(
+                            child: _buildPanel(
+                              _buildAddProductsSection(
+                                farmersAsync,
+                                productsAsync,
+                                fill: true,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          // Narrow or short: stack both sections and scroll the whole body.
+          return SingleChildScrollView(
+            padding: EdgeInsets.all(pad),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildScheduleSummary(),
+                const SizedBox(height: AppSpacing.lg),
+                _buildPanel(
+                  _buildAddProductsSection(
+                    farmersAsync,
+                    productsAsync,
+                    fill: false,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                _buildPanel(_buildExistingProductsSection(fill: false)),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
 
-  Widget _buildExistingProductsSection() {
-    return Column(
+  Widget _buildScheduleSummary() {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.calendar_month_outlined,
+            size: 20,
+            color: AppColors.textTertiary,
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.schedule.scheduleName,
+                  style: theme.textTheme.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  '${widget.schedule.branchName} - ${widget.schedule.hubName}',
+                  style: theme.textTheme.bodyMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPanel(Widget child) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _buildPanelHeader({
+    required IconData icon,
+    required AppTone tone,
+    required String title,
+    String? subtitle,
+  }) {
+    final theme = Theme.of(context);
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(Icons.lock_outline, color: Colors.grey[700]),
-            const SizedBox(width: 8),
-            const Text(
-              'Existing Farmers & Products',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Existing items cannot be removed. Add new items on the right.',
-          style: TextStyle(
-            fontSize: 12,
-            color: Colors.grey[600],
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: tone.background,
+            borderRadius: AppRadius.smAll,
           ),
+          child: Icon(icon, size: 18, color: tone.foreground),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(width: AppSpacing.md),
         Expanded(
-          child: _buildExistingProductsList(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.titleMedium),
+              if (subtitle != null) ...[
+                const SizedBox(height: AppSpacing.xxs),
+                Text(subtitle, style: theme.textTheme.bodySmall),
+              ],
+            ],
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildExistingProductsList() {
+  Widget _buildExistingProductsSection({required bool fill}) {
+    final list = _buildExistingProductsList(fill: fill);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildPanelHeader(
+          icon: Icons.lock_outline,
+          tone: AppTone.neutral,
+          title: 'Existing Farmers & Products',
+          subtitle:
+              'Existing items cannot be removed. Add new items on the right.',
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        if (fill) Expanded(child: list) else list,
+      ],
+    );
+  }
+
+  Widget _buildExistingProductsList({required bool fill}) {
     final products = widget.schedule.products;
     if (products.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.inbox, size: 64, color: Colors.grey[400]),
-            const SizedBox(height: 16),
-            Text(
-              'No existing products in this schedule',
-              style: TextStyle(color: Colors.grey[600]),
-            ),
-          ],
-        ),
+      return const AppEmptyState(
+        title: 'No existing products in this schedule',
+        icon: Icons.inbox_outlined,
+        compact: true,
       );
     }
 
@@ -206,12 +275,14 @@ class _UpdateOperationalScheduleDialogState
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.grey[50],
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey[200]!),
+        color: AppColors.surfaceMuted,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.border),
       ),
       child: ListView.builder(
-        padding: const EdgeInsets.all(16),
+        shrinkWrap: !fill,
+        physics: fill ? null : const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         itemCount: grouped.length,
         itemBuilder: (context, index) {
           final entry = grouped.entries.elementAt(index);
@@ -220,44 +291,59 @@ class _UpdateOperationalScheduleDialogState
             children: [
               Row(
                 children: [
-                  Icon(Icons.agriculture, size: 18, color: Colors.green[700]),
-                  const SizedBox(width: 8),
-                  Text(
-                    entry.key,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.green[700],
+                  const Icon(
+                    Icons.agriculture_outlined,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      entry.key,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              ...entry.value.map((product) => Padding(
-                    padding: const EdgeInsets.only(left: 26, bottom: 4),
-                    child: Row(
-                      children: [
-                        Icon(Icons.circle, size: 6, color: Colors.grey[500]),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            product.productName,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.grey[700],
-                            ),
+              const SizedBox(height: AppSpacing.sm),
+              ...entry.value.map(
+                (product) => Padding(
+                  padding: const EdgeInsets.only(left: 26, bottom: 4),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.circle,
+                        size: 6,
+                        color: AppColors.textMuted,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          product.productName,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
                           ),
                         ),
-                        Text(
-                          '₹${product.price.toStringAsFixed(0)}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey[600],
-                          ),
+                      ),
+                      Text(
+                        '₹${product.price.toStringAsFixed(0)}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textTertiary,
                         ),
-                      ],
-                    ),
-                  )),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               if (index < grouped.length - 1) const Divider(height: 24),
             ],
           );
@@ -268,25 +354,18 @@ class _UpdateOperationalScheduleDialogState
 
   Widget _buildAddProductsSection(
     AsyncValue<List<FarmerModel>> farmersAsync,
-    AsyncValue<List<ProductModel>> productsAsync,
-  ) {
+    AsyncValue<List<ProductModel>> productsAsync, {
+    required bool fill,
+  }) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Icon(Icons.add_circle_outline, color: Colors.blue[700]),
-            const SizedBox(width: 8),
-            const Text(
-              'Add New Farmers & Products',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
+        _buildPanelHeader(
+          icon: Icons.add_circle_outline,
+          tone: AppTone.primary,
+          title: 'Add New Farmers & Products',
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.lg),
         farmersAsync.when(
           data: (farmers) {
             final activeFarmers = farmers
@@ -294,10 +373,10 @@ class _UpdateOperationalScheduleDialogState
                 .toList();
             return DropdownButtonFormField<String?>(
               value: _selectedFarmerId,
+              isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Select Farmer',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.agriculture),
+                prefixIcon: Icon(Icons.agriculture_outlined),
               ),
               items: [
                 const DropdownMenuItem<String?>(
@@ -318,9 +397,12 @@ class _UpdateOperationalScheduleDialogState
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stack) => Text('Error: $error'),
+          error: (error, stack) => Text(
+            'Error: $error',
+            style: const TextStyle(color: AppColors.error),
+          ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.lg),
         if (_selectedFarmerId != null)
           productsAsync.when(
             data: (products) {
@@ -332,210 +414,226 @@ class _UpdateOperationalScheduleDialogState
                   .toList();
 
               if (farmerProducts.isEmpty) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      children: [
-                        Icon(Icons.inventory_2_outlined,
-                            size: 48, color: Colors.grey[400]),
-                        const SizedBox(height: 12),
-                        Text(
-                          'No active products for this farmer',
-                          style: TextStyle(color: Colors.grey[600]),
-                        ),
-                      ],
-                    ),
-                  ),
+                return const AppEmptyState(
+                  title: 'No active products for this farmer',
+                  icon: Icons.inventory_2_outlined,
+                  compact: true,
                 );
               }
 
-              return Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Select products and set pricing to add:',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey[700],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.blue[50],
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.blue[200]!),
-                        ),
-                        child: ListView.builder(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: farmerProducts.length,
-                          itemBuilder: (context, index) {
-                            final product = farmerProducts[index];
-                            final pricing = _productPricing[product.id] ??
-                                ProductPricing(
-                                  price: product.price,
-                                  profitMargin: product.profitMargin,
-                                );
-                            final isAlreadyAdded = widget.schedule.products
-                                .any((p) => p.productId == product.id);
-                            final isPendingAdded = _pendingProducts
-                                .any((p) => p.productId == product.id);
-                            final isAdded = isAlreadyAdded || isPendingAdded;
+              final productList = Container(
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: AppRadius.mdAll,
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: ListView.builder(
+                  shrinkWrap: !fill,
+                  physics: fill ? null : const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  itemCount: farmerProducts.length,
+                  itemBuilder: (context, index) {
+                    final product = farmerProducts[index];
+                    final pricing = _productPricing[product.id] ??
+                        ProductPricing(
+                          price: product.price,
+                          profitMargin: product.profitMargin,
+                        );
+                    final isAlreadyAdded = widget.schedule.products
+                        .any((p) => p.productId == product.id);
+                    final isPendingAdded = _pendingProducts
+                        .any((p) => p.productId == product.id);
+                    final isAdded = isAlreadyAdded || isPendingAdded;
 
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          product.name,
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w500,
-                                            color: isAdded
-                                                ? Colors.grey
-                                                : Colors.black87,
-                                          ),
-                                        ),
-                                        Text(
-                                          '${product.category} - Base: ₹${product.price.toStringAsFixed(0)}/${product.unit}',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: Colors.grey[600],
-                                          ),
-                                        ),
-                                        if (isAdded)
-                                          Text(
-                                            isPendingAdded
-                                                ? 'Already added to pending list'
-                                                : 'Already in schedule',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: Colors.orange[700],
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (!isAdded) ...[
-                                    SizedBox(
-                                      width: 70,
-                                      child: TextField(
-                                        keyboardType: TextInputType.number,
-                                        decoration: const InputDecoration(
-                                          labelText: 'Price',
-                                          border: OutlineInputBorder(),
-                                          contentPadding: EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 8,
-                                          ),
-                                        ),
-                                        controller: _priceControllers.putIfAbsent(
-                                          product.id,
-                                          () => TextEditingController(
-                                            text: pricing.price > 0
-                                                ? pricing.price.toStringAsFixed(0)
-                                                : '',
-                                          ),
-                                        ),
-                                        onChanged: (value) {
-                                          final price = double.tryParse(value) ?? 0;
-                                          setState(() {
-                                            _productPricing[product.id] =
-                                                ProductPricing(
-                                              price: price,
-                                              profitMargin: pricing.profitMargin,
-                                            );
-                                          });
-                                        },
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    SizedBox(
-                                      width: 70,
-                                      child: TextField(
-                                        keyboardType: TextInputType.number,
-                                        decoration: const InputDecoration(
-                                          labelText: 'Profit',
-                                          border: OutlineInputBorder(),
-                                          contentPadding: EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 8,
-                                          ),
-                                        ),
-                                        controller: _profitControllers.putIfAbsent(
-                                          product.id,
-                                          () => TextEditingController(
-                                            text: pricing.profitMargin > 0
-                                                ? pricing.profitMargin
-                                                    .toStringAsFixed(0)
-                                                : '',
-                                          ),
-                                        ),
-                                        onChanged: (value) {
-                                          final profit =
-                                              double.tryParse(value) ?? 0;
-                                          setState(() {
-                                            _productPricing[product.id] =
-                                                ProductPricing(
-                                              price: pricing.price,
-                                              profitMargin: profit,
-                                            );
-                                          });
-                                        },
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                  ],
-                                  IconButton(
-                                    icon: Icon(Icons.add_circle,
-                                        color: isAdded
-                                            ? Colors.grey
-                                            : Colors.blue[700]),
-                                    onPressed: isAdded
-                                        ? null
-                                        : () => _addProductToPending(product),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.sm,
                       ),
-                    ),
-                  ],
+                      decoration: BoxDecoration(
+                        border: index < farmerProducts.length - 1
+                            ? const Border(
+                                bottom: BorderSide(color: AppColors.border),
+                              )
+                            : null,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  product.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: isAdded
+                                        ? AppColors.textMuted
+                                        : AppColors.textPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  '${product.category} - Base: ₹${product.price.toStringAsFixed(0)}/${product.unit}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textTertiary,
+                                  ),
+                                ),
+                                if (isAdded)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      top: AppSpacing.xs,
+                                    ),
+                                    child: AppStatusBadge(
+                                      label: isPendingAdded
+                                          ? 'Already added to pending list'
+                                          : 'Already in schedule',
+                                      tone: AppTone.warning,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          if (!isAdded) ...[
+                            const SizedBox(width: AppSpacing.sm),
+                            SizedBox(
+                              width: 76,
+                              child: TextField(
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                  labelText: 'Price',
+                                  contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 10,
+                                  ),
+                                ),
+                                controller: _priceControllers.putIfAbsent(
+                                  product.id,
+                                  () => TextEditingController(
+                                    text: pricing.price > 0
+                                        ? pricing.price.toStringAsFixed(0)
+                                        : '',
+                                  ),
+                                ),
+                                onChanged: (value) {
+                                  final price = double.tryParse(value) ?? 0;
+                                  setState(() {
+                                    _productPricing[product.id] =
+                                        ProductPricing(
+                                      price: price,
+                                      profitMargin: pricing.profitMargin,
+                                    );
+                                  });
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            SizedBox(
+                              width: 76,
+                              child: TextField(
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                  labelText: 'Profit',
+                                  contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 10,
+                                  ),
+                                ),
+                                controller: _profitControllers.putIfAbsent(
+                                  product.id,
+                                  () => TextEditingController(
+                                    text: pricing.profitMargin > 0
+                                        ? pricing.profitMargin
+                                            .toStringAsFixed(0)
+                                        : '',
+                                  ),
+                                ),
+                                onChanged: (value) {
+                                  final profit =
+                                      double.tryParse(value) ?? 0;
+                                  setState(() {
+                                    _productPricing[product.id] =
+                                        ProductPricing(
+                                      price: pricing.price,
+                                      profitMargin: profit,
+                                    );
+                                  });
+                                },
+                              ),
+                            ),
+                          ],
+                          IconButton(
+                            tooltip: 'Add to pending list',
+                            icon: Icon(
+                              Icons.add_circle,
+                              color: isAdded
+                                  ? AppColors.textMuted
+                                  : AppColors.primary,
+                            ),
+                            onPressed: isAdded
+                                ? null
+                                : () => _addProductToPending(product),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               );
+
+              final productSection = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Select products and set pricing to add:',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  if (fill) Expanded(child: productList) else productList,
+                ],
+              );
+
+              return fill ? Expanded(child: productSection) : productSection;
             },
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, stack) => Text('Error: $error'),
-          ),
-        if (_pendingProducts.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          const Text(
-            'Pending Additions',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
+            error: (error, stack) => Text(
+              'Error: $error',
+              style: const TextStyle(color: AppColors.error),
             ),
           ),
-          const SizedBox(height: 8),
+        if (_pendingProducts.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            children: [
+              Text(
+                'Pending Additions',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              AppStatusBadge(
+                label: '${_pendingProducts.length}',
+                tone: AppTone.primary,
+                dot: false,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
           Container(
             decoration: BoxDecoration(
-              color: Colors.green[50],
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.green[200]!),
+              color: AppColors.primarySubtle,
+              borderRadius: AppRadius.mdAll,
+              border: Border.all(color: AppColors.primarySoft),
             ),
             height: 120,
             child: ListView.builder(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
               itemCount: _pendingProducts.length,
               itemBuilder: (context, index) {
                 final product = _pendingProducts[index];
@@ -543,15 +641,29 @@ class _UpdateOperationalScheduleDialogState
                   dense: true,
                   title: Text(
                     product.productName,
-                    style: const TextStyle(fontSize: 13),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                   subtitle: Text(
                     '${product.farmerName} - ₹${product.price.toStringAsFixed(0)}',
-                    style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textTertiary,
+                    ),
                   ),
                   trailing: IconButton(
-                    icon: const Icon(Icons.remove_circle_outline,
-                        color: Colors.red),
+                    tooltip: 'Remove',
+                    icon: const Icon(
+                      Icons.remove_circle_outline,
+                      color: AppColors.error,
+                    ),
                     onPressed: () => _removePendingProduct(index),
                   ),
                 );
