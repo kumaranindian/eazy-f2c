@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:html' as html;
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/core/services/firebase_storage_service.dart';
 import 'package:f2c/core/shared/logger/app_logger.dart';
 
@@ -162,18 +163,33 @@ class _FirebaseImagePickerState extends State<FirebaseImagePicker> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: widget.width ?? 300,
-      height: widget.height ?? 300,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey[300]!),
-      ),
-      child: _imageUrl != null
-          ? _buildImagePreview()
-          : _isUploading
-              ? _buildUploadProgress()
-              : _buildPlaceholder(),
+    final requestedWidth = widget.width ?? 300;
+    final requestedHeight = widget.height ?? 300;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Never grow wider than the space available (phones), and keep the
+        // requested aspect ratio when we have to shrink.
+        final width = constraints.hasBoundedWidth && constraints.maxWidth < requestedWidth
+            ? constraints.maxWidth
+            : requestedWidth;
+        final height = requestedHeight * (width / requestedWidth);
+
+        return Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+            color: _imageUrl == null ? AppColors.surfaceMuted : AppColors.surface,
+            borderRadius: AppRadius.lgAll,
+            border: Border.all(color: AppColors.borderStrong),
+          ),
+          child: _imageUrl != null
+              ? _buildImagePreview()
+              : _isUploading
+                  ? _buildUploadProgress()
+                  : _buildPlaceholder(),
+        );
+      },
     );
   }
 
@@ -182,7 +198,7 @@ class _FirebaseImagePickerState extends State<FirebaseImagePicker> {
       fit: StackFit.expand,
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(AppRadius.lg - 1),
           child: CachedNetworkImage(
             imageUrl: _imageUrl!,
             fit: BoxFit.cover,
@@ -194,7 +210,11 @@ class _FirebaseImagePickerState extends State<FirebaseImagePicker> {
               child: CircularProgressIndicator(),
             ),
             errorWidget: (context, url, error) => const Center(
-              child: Icon(Icons.broken_image, size: 48, color: Colors.grey),
+              child: Icon(
+                Icons.broken_image_outlined,
+                size: 48,
+                color: AppColors.textMuted,
+              ),
             ),
             httpHeaders: const {
               'Access-Control-Allow-Origin': '*',
@@ -202,23 +222,27 @@ class _FirebaseImagePickerState extends State<FirebaseImagePicker> {
           ),
         ),
         Positioned(
-          top: 8,
-          right: 8,
+          top: AppSpacing.sm,
+          right: AppSpacing.sm,
           child: Row(
             children: [
               IconButton(
-                icon: const Icon(Icons.edit, color: Colors.white),
+                tooltip: 'Change image',
+                icon: const Icon(Icons.edit_outlined, size: 20),
                 onPressed: _pickAndUploadImage,
                 style: IconButton.styleFrom(
-                  backgroundColor: Colors.blue.withOpacity(0.8),
+                  backgroundColor: AppColors.surface.withValues(alpha: 0.92),
+                  foregroundColor: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               IconButton(
-                icon: const Icon(Icons.delete, color: Colors.white),
+                tooltip: 'Remove image',
+                icon: const Icon(Icons.delete_outline, size: 20),
                 onPressed: _removeImage,
                 style: IconButton.styleFrom(
-                  backgroundColor: Colors.red.withOpacity(0.8),
+                  backgroundColor: AppColors.surface.withValues(alpha: 0.92),
+                  foregroundColor: AppColors.error,
                 ),
               ),
             ],
@@ -229,25 +253,23 @@ class _FirebaseImagePickerState extends State<FirebaseImagePicker> {
   }
 
   Widget _buildUploadProgress() {
+    final theme = Theme.of(context);
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const CircularProgressIndicator(),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           Text(
             'Uploading image...',
-            style: TextStyle(color: Colors.grey[600]),
+            style: theme.textTheme.bodyMedium,
           ),
           if (_uploadProgress > 0)
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
               child: Text(
                 '${(_uploadProgress * 100).toStringAsFixed(0)}%',
-                style: TextStyle(
-                  color: Colors.grey[600],
-                  fontWeight: FontWeight.bold,
-                ),
+                style: theme.textTheme.titleSmall,
               ),
             ),
         ],
@@ -256,30 +278,42 @@ class _FirebaseImagePickerState extends State<FirebaseImagePicker> {
   }
 
   Widget _buildPlaceholder() {
+    final theme = Theme.of(context);
     return InkWell(
       onTap: _pickAndUploadImage,
-      borderRadius: BorderRadius.circular(12),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.cloud_upload, size: 64, color: Colors.grey[400]),
-          const SizedBox(height: 16),
-          Text(
-            'Click to upload image',
-            style: TextStyle(
-              color: Colors.grey[600],
-              fontSize: 16,
+      borderRadius: AppRadius.lgAll,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: AppColors.primarySoft,
+                borderRadius: AppRadius.lgAll,
+              ),
+              child: const Icon(
+                Icons.cloud_upload_outlined,
+                size: 28,
+                color: AppColors.primary,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'JPG, PNG, GIF, or WebP (max 5MB)',
-            style: TextStyle(
-              color: Colors.grey[400],
-              fontSize: 12,
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              'Click to upload image',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleSmall,
             ),
-          ),
-        ],
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'JPG, PNG, GIF, or WebP (max 5MB)',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+        ),
       ),
     );
   }

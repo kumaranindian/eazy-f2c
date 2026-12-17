@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:f2c/core/utils/image_url_helper.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:f2c/features/admin/models/product_model.dart';
 import 'package:f2c/features/admin/models/category_model.dart';
-import 'package:f2c/features/admin/models/farmer_model.dart';
 import 'package:f2c/features/admin/models/unit_model.dart';
 import 'package:f2c/features/admin/providers/product_providers.dart';
 import 'package:f2c/features/admin/providers/category_providers.dart';
@@ -302,114 +301,134 @@ class _EditProductDialogState extends ConsumerState<EditProductDialog> {
     ref.listen(categoriesStreamProvider, (_, __) => _initializeCategoryAndUnitIds());
     ref.listen(unitsStreamProvider, (_, __) => _initializeCategoryAndUnitIds());
 
-    return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Container(
-        width: 1000,
-        height: 700,
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Left side - Form steps
-              Expanded(
-                flex: 2,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Edit Product',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    
-                    // Step indicator
-                    _buildStepIndicator(),
-                    const SizedBox(height: 24),
-                    
-                    // Step content
-                    Expanded(
-                      child: _buildStepContent(),
-                    ),
-                    
-                    // Navigation buttons
-                    _buildNavigationButtons(),
-                  ],
+    return AppDialog(
+      title: 'Edit Product',
+      subtitle: 'Step ${_currentStep + 1} of $_totalSteps · ${_stepTitles[_currentStep]}',
+      icon: Icons.edit_outlined,
+      maxWidth: 960,
+      actions: _buildNavigationButtons(),
+      child: Form(
+        key: _formKey,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 760;
+            final stepBody = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Step indicator
+                _buildStepIndicator(),
+                const SizedBox(height: AppSpacing.xl),
+
+                // Step content
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: isWide ? 360 : 0),
+                  child: _buildStepContent(),
                 ),
-              ),
-              const SizedBox(width: 24),
-              
-              // Right side - Summary panel
-              Expanded(
-                flex: 1,
-                child: _buildSummaryPanel(),
-              ),
-            ],
-          ),
+              ],
+            );
+
+            if (!isWide) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  stepBody,
+                  const SizedBox(height: AppSpacing.xl),
+                  _buildSummaryPanel(),
+                ],
+              );
+            }
+
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Left side - Form steps
+                Expanded(child: stepBody),
+                const SizedBox(width: AppSpacing.xl),
+
+                // Right side - Summary panel
+                SizedBox(width: 280, child: _buildSummaryPanel()),
+              ],
+            );
+          },
         ),
       ),
     );
   }
+
+  static const List<String> _stepTitles = [
+    'Basic information',
+    'Product image',
+    'Pricing & stock',
+    'Category & unit',
+    'Farmer & status',
+  ];
 
   Widget _buildStepIndicator() {
     return Row(
       children: List.generate(_totalSteps, (index) {
         final isCompleted = index < _currentStep;
         final isCurrent = index == _currentStep;
-        
+
+        final circle = Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isCompleted || isCurrent
+                ? AppColors.primary
+                : AppColors.surface,
+            border: Border.all(
+              color: isCompleted || isCurrent
+                  ? AppColors.primary
+                  : AppColors.borderStrong,
+            ),
+          ),
+          child: Center(
+            child: isCompleted
+                ? const Icon(Icons.check, color: Colors.white, size: 18)
+                : Text(
+                    '${index + 1}',
+                    style: TextStyle(
+                      color: isCurrent ? Colors.white : AppColors.textTertiary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
+                  ),
+          ),
+        );
+
+        if (index == _totalSteps - 1) return circle;
+
         return Expanded(
           child: Row(
             children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isCompleted
-                      ? Colors.green
-                      : isCurrent
-                          ? Colors.blue
-                          : Colors.grey[300],
-                ),
-                child: Center(
-                  child: isCompleted
-                      ? const Icon(Icons.check, color: Colors.white, size: 18)
-                      : Text(
-                          '${index + 1}',
-                          style: TextStyle(
-                            color: isCurrent ? Colors.white : Colors.grey[600],
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+              circle,
+              Expanded(
+                child: Container(
+                  height: 2,
+                  margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                  color: isCompleted ? AppColors.primary : AppColors.border,
                 ),
               ),
-              if (index < _totalSteps - 1)
-                Expanded(
-                  child: Container(
-                    height: 2,
-                    color: isCompleted ? Colors.green : Colors.grey[300],
-                  ),
-                ),
             ],
           ),
         );
       }),
+    );
+  }
+
+  Widget _buildStepHeader(String title, String subtitle) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: theme.textTheme.titleMedium),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(subtitle, style: theme.textTheme.bodySmall),
+        ],
+      ),
     );
   }
 
@@ -431,317 +450,323 @@ class _EditProductDialogState extends ConsumerState<EditProductDialog> {
   }
 
   Widget _buildStep1BasicInfo() {
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Basic Information',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _nameController,
-            decoration: const InputDecoration(
-              labelText: 'Product Name (Farmer) *',
-              hintText: 'Enter product name for farmers',
-              border: OutlineInputBorder(),
-              prefixIcon: Icon(Icons.inventory_2),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildStepHeader(
+          'Basic Information',
+          'Names shown to farmers and customers, and a short description',
+        ),
+        AppFormGrid(
+          children: [
+            TextFormField(
+              controller: _nameController,
+              decoration: const InputDecoration(
+                labelText: 'Product Name (Farmer) *',
+                hintText: 'Enter product name for farmers',
+                prefixIcon: Icon(Icons.inventory_2_outlined),
+              ),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Product name is required';
+                }
+                return null;
+              },
             ),
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) {
-                return 'Product name is required';
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: 16),
-          Consumer(
-            builder: (context, ref, child) {
-              final displayNamesAsync = ref.watch(displayNamesProvider);
-              
-              return Autocomplete<String>(
-                initialValue: TextEditingValue(text: _displayNameController.text),
-                optionsBuilder: (TextEditingValue textEditingValue) async {
-                  if (textEditingValue.text.length < 4) {
-                    return const Iterable<String>.empty();
-                  }
-                  
-                  final displayNames = displayNamesAsync.value ?? [];
-                  return displayNames.where((String option) {
-                    return option.toLowerCase().contains(textEditingValue.text.toLowerCase());
-                  });
-                },
-                fieldViewBuilder: (context, textEditingController, focusNode, onFieldSubmitted) {
-                  _displayNameController.text = textEditingController.text;
-                  textEditingController.addListener(() {
+            Consumer(
+              builder: (context, ref, child) {
+                final displayNamesAsync = ref.watch(displayNamesProvider);
+
+                return Autocomplete<String>(
+                  initialValue: TextEditingValue(text: _displayNameController.text),
+                  optionsBuilder: (TextEditingValue textEditingValue) async {
+                    if (textEditingValue.text.length < 4) {
+                      return const Iterable<String>.empty();
+                    }
+
+                    final displayNames = displayNamesAsync.value ?? [];
+                    return displayNames.where((String option) {
+                      return option.toLowerCase().contains(textEditingValue.text.toLowerCase());
+                    });
+                  },
+                  fieldViewBuilder: (context, textEditingController, focusNode, onFieldSubmitted) {
                     _displayNameController.text = textEditingController.text;
-                  });
-                  
-                  return TextFormField(
-                    controller: textEditingController,
-                    focusNode: focusNode,
-                    decoration: const InputDecoration(
-                      labelText: 'Display Name (Customer) *',
-                      hintText: 'Enter display name for customers',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.storefront),
-                      helperText: 'Type 4+ characters for suggestions',
-                    ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Display name is required';
-                      }
-                      return null;
-                    },
-                  );
-                },
-                onSelected: (String selection) {
-                  _displayNameController.text = selection;
-                },
-              );
-            },
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _descriptionController,
-            decoration: const InputDecoration(
-              labelText: 'Description *',
-              hintText: 'Enter product description',
-              border: OutlineInputBorder(),
-              prefixIcon: Icon(Icons.description),
+                    textEditingController.addListener(() {
+                      _displayNameController.text = textEditingController.text;
+                    });
+
+                    return TextFormField(
+                      controller: textEditingController,
+                      focusNode: focusNode,
+                      decoration: const InputDecoration(
+                        labelText: 'Display Name (Customer) *',
+                        hintText: 'Enter display name for customers',
+                        prefixIcon: Icon(Icons.storefront_outlined),
+                        helperText: 'Type 4+ characters for suggestions',
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Display name is required';
+                        }
+                        return null;
+                      },
+                    );
+                  },
+                  onSelected: (String selection) {
+                    _displayNameController.text = selection;
+                  },
+                );
+              },
             ),
-            maxLines: 3,
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) {
-                return 'Description is required';
-              }
-              return null;
-            },
-          ),
-        ],
-      ),
+            AppFormGridItem(
+              fullWidth: true,
+              child: TextFormField(
+                controller: _descriptionController,
+                decoration: const InputDecoration(
+                  labelText: 'Description *',
+                  hintText: 'Enter product description',
+                  prefixIcon: Icon(Icons.description_outlined),
+                  alignLabelWithHint: true,
+                ),
+                maxLines: 3,
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Description is required';
+                  }
+                  return null;
+                },
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
   Widget _buildStep2ImageSelection() {
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Product Image',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Upload a high-quality image of your product',
-            style: TextStyle(fontSize: 14, color: Colors.grey),
-          ),
-          const SizedBox(height: 24),
-          
-          // Firebase Image Picker
-          Center(
-            child: FirebaseImagePicker(
-              initialImageUrl: _imageUrl,
-              onImageSelected: (url) {
-                setState(() {
-                  _imageUrl = url;
-                });
-              },
-              folder: 'product_images',
-              width: 400,
-              height: 400,
-            ),
-          ),
-          
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.blue[50],
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.blue[200]!),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.info_outline, color: Colors.blue[700], size: 20),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Supported formats: JPG, PNG, GIF, WebP. Maximum size: 5MB',
-                    style: TextStyle(color: Colors.blue[900], fontSize: 12),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildStepHeader(
+          'Product Image',
+          'Upload a high-quality image of your product',
+        ),
 
-  Widget _buildStep3Pricing() {
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Pricing & Stock',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        // Firebase Image Picker
+        Center(
+          child: FirebaseImagePicker(
+            initialImageUrl: _imageUrl,
+            onImageSelected: (url) {
+              setState(() {
+                _imageUrl = url;
+              });
+            },
+            folder: 'product_images',
+            width: 400,
+            height: 400,
           ),
-          const SizedBox(height: 16),
-          Row(
+        ),
+
+        const SizedBox(height: AppSpacing.lg),
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: AppColors.infoSoft,
+            borderRadius: AppRadius.mdAll,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const Icon(Icons.info_outline, color: AppColors.info, size: 18),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: TextFormField(
-                  controller: _priceController,
-                  decoration: const InputDecoration(
-                    labelText: 'Price *',
-                    hintText: '0.00',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.currency_rupee),
-                    helperText: 'Includes profit margin',
-                  ),
-                  keyboardType: TextInputType.number,
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Price is required';
-                    }
-                    if (double.tryParse(value.trim()) == null) {
-                      return 'Invalid price';
-                    }
-                    return null;
-                  },
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: TextFormField(
-                  controller: _profitMarginController,
-                  decoration: const InputDecoration(
-                    labelText: 'Profit Margin',
-                    hintText: '0.00',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.trending_up),
-                    helperText: 'Profit amount per unit',
-                  ),
-                  keyboardType: TextInputType.number,
+                child: Text(
+                  'Supported formats: JPG, PNG, GIF, WebP. Maximum size: 5MB',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _stockController,
-            decoration: const InputDecoration(
-              labelText: 'Stock Quantity',
-              hintText: '0',
-              border: OutlineInputBorder(),
-              prefixIcon: Icon(Icons.inventory),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep3Pricing() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildStepHeader(
+          'Pricing & Stock',
+          'Customer price, your margin per unit and available stock',
+        ),
+        AppFormGrid(
+          children: [
+            TextFormField(
+              controller: _priceController,
+              decoration: const InputDecoration(
+                labelText: 'Price *',
+                hintText: '0.00',
+                prefixIcon: Icon(Icons.currency_rupee),
+                helperText: 'Includes profit margin',
+              ),
+              keyboardType: TextInputType.number,
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Price is required';
+                }
+                if (double.tryParse(value.trim()) == null) {
+                  return 'Invalid price';
+                }
+                return null;
+              },
             ),
-            keyboardType: TextInputType.number,
+            TextFormField(
+              controller: _profitMarginController,
+              decoration: const InputDecoration(
+                labelText: 'Profit Margin',
+                hintText: '0.00',
+                prefixIcon: Icon(Icons.trending_up),
+                helperText: 'Profit amount per unit',
+              ),
+              keyboardType: TextInputType.number,
+            ),
+            TextFormField(
+              controller: _stockController,
+              decoration: const InputDecoration(
+                labelText: 'Stock Quantity',
+                hintText: '0',
+                prefixIcon: Icon(Icons.inventory_outlined),
+              ),
+              keyboardType: TextInputType.number,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAddNewToggle({
+    required bool value,
+    required ValueChanged<bool?> onChanged,
+    required String label,
+  }) {
+    return Row(
+      children: [
+        Checkbox(
+          value: value,
+          onChanged: onChanged,
+        ),
+        Flexible(
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.bodyMedium,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   Widget _buildStep4CategoryUnit() {
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Category & Unit',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 16),
-          Consumer(
-            builder: (context, ref, child) {
-              final categoriesAsync = ref.watch(categoriesStreamProvider);
-              
-              return categoriesAsync.when(
-                data: (categories) {
-                  final activeCategories = categories
-                      .where((cat) => !cat.isDeleted && cat.isActive)
-                      .toList();
-                  
-                  return DropdownButtonFormField<String>(
-                    value: _selectedCategoryId,
-                    decoration: const InputDecoration(
-                      labelText: 'Category *',
-                      hintText: 'Select category',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.category),
-                    ),
-                    items: activeCategories.isEmpty
-                        ? [
-                            const DropdownMenuItem(
-                              value: '',
-                              child: Text('No categories available'),
-                            ),
-                          ]
-                        : activeCategories
-                            .map((cat) => DropdownMenuItem(
-                                  value: cat.id,
-                                  child: Text(cat.name),
-                                ))
-                            .toList(),
-                    onChanged: _isCreatingNewCategory
-                        ? null
-                        : (value) {
-                            setState(() {
-                              _selectedCategoryId = value;
-                            });
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildStepHeader(
+          'Category & Unit',
+          'Pick an existing category and unit, or add a new one',
+        ),
+        AppFormGrid(
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Consumer(
+                  builder: (context, ref, child) {
+                    final categoriesAsync = ref.watch(categoriesStreamProvider);
+
+                    return categoriesAsync.when(
+                      data: (categories) {
+                        final activeCategories = categories
+                            .where((cat) => !cat.isDeleted && cat.isActive)
+                            .toList();
+
+                        return DropdownButtonFormField<String>(
+                          value: _selectedCategoryId,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Category *',
+                            hintText: 'Select category',
+                            prefixIcon: Icon(Icons.category_outlined),
+                          ),
+                          items: activeCategories.isEmpty
+                              ? [
+                                  const DropdownMenuItem(
+                                    value: '',
+                                    child: Text('No categories available'),
+                                  ),
+                                ]
+                              : activeCategories
+                                  .map(
+                                    (cat) => DropdownMenuItem(
+                                      value: cat.id,
+                                      child: Text(
+                                        cat.name,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                          onChanged: _isCreatingNewCategory
+                              ? null
+                              : (value) {
+                                  setState(() {
+                                    _selectedCategoryId = value;
+                                  });
+                                },
+                          validator: (value) {
+                            if (!_isCreatingNewCategory &&
+                                (value == null || value.isEmpty)) {
+                              return 'Category is required';
+                            }
+                            return null;
                           },
-                    validator: (value) {
-                      if (!_isCreatingNewCategory &&
-                          (value == null || value.isEmpty)) {
-                        return 'Category is required';
+                        );
+                      },
+                      loading: () => const Center(child: CircularProgressIndicator()),
+                      error: (error, stack) =>
+                          DropdownButtonFormField<String>(
+                            decoration: const InputDecoration(
+                              labelText: 'Category *',
+                              prefixIcon: Icon(Icons.category_outlined),
+                            ),
+                            items: const [],
+                            onChanged: null,
+                          ),
+                    );
+                  },
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                _buildAddNewToggle(
+                  value: _isCreatingNewCategory,
+                  label: 'Add new category',
+                  onChanged: (value) {
+                    setState(() {
+                      _isCreatingNewCategory = value ?? false;
+                      if (_isCreatingNewCategory) {
+                        _selectedCategoryId = null;
                       }
-                      return null;
-                    },
-                  );
-                },
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, stack) => 
-                    DropdownButtonFormField<String>(
-                      decoration: const InputDecoration(
-                        labelText: 'Category *',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.category),
-                      ),
-                      items: const [],
-                      onChanged: null,
-                    ),
-              );
-            },
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Checkbox(
-                value: _isCreatingNewCategory,
-                onChanged: (value) {
-                  setState(() {
-                    _isCreatingNewCategory = value ?? false;
-                    if (_isCreatingNewCategory) {
-                      _selectedCategoryId = null;
-                    }
-                  });
-                },
-              ),
-              const Text('Add New'),
-              const SizedBox(width: 8),
-              if (_isCreatingNewCategory)
-                Expanded(
-                  child: TextFormField(
+                    });
+                  },
+                ),
+                if (_isCreatingNewCategory) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  TextFormField(
                     controller: _newCategoryController,
                     decoration: const InputDecoration(
                       labelText: 'New Category Name *',
                       hintText: 'Enter category name',
-                      border: OutlineInputBorder(),
                     ),
                     validator: (value) {
                       if (_isCreatingNewCategory && (value == null || value.trim().isEmpty)) {
@@ -750,29 +775,28 @@ class _EditProductDialogState extends ConsumerState<EditProductDialog> {
                       return null;
                     },
                   ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: Consumer(
+                ],
+              ],
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Consumer(
                   builder: (context, ref, child) {
                     final unitsAsync = ref.watch(unitsStreamProvider);
-                    
+
                     return unitsAsync.when(
                       data: (units) {
                         final activeUnits = units
                             .where((unit) => !unit.isDeleted && unit.isActive)
                             .toList();
-                        
+
                         return DropdownButtonFormField<String>(
                           value: _selectedUnitId,
+                          isExpanded: true,
                           decoration: const InputDecoration(
                             labelText: 'Unit *',
                             hintText: 'Select unit',
-                            border: OutlineInputBorder(),
                             prefixIcon: Icon(Icons.straighten),
                           ),
                           items: activeUnits.isEmpty
@@ -783,10 +807,15 @@ class _EditProductDialogState extends ConsumerState<EditProductDialog> {
                                   ),
                                 ]
                               : activeUnits
-                                  .map((unit) => DropdownMenuItem(
-                                        value: unit.id,
-                                        child: Text('${unit.name} (${unit.symbol})'),
-                                      ))
+                                  .map(
+                                    (unit) => DropdownMenuItem(
+                                      value: unit.id,
+                                      child: Text(
+                                        '${unit.name} (${unit.symbol})',
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
                                   .toList(),
                           onChanged: _isCreatingNewUnit
                               ? null
@@ -805,11 +834,10 @@ class _EditProductDialogState extends ConsumerState<EditProductDialog> {
                         );
                       },
                       loading: () => const Center(child: CircularProgressIndicator()),
-                      error: (error, stack) => 
+                      error: (error, stack) =>
                           DropdownButtonFormField<String>(
                             decoration: const InputDecoration(
                               labelText: 'Unit *',
-                              border: OutlineInputBorder(),
                               prefixIcon: Icon(Icons.straighten),
                             ),
                             items: const [],
@@ -818,110 +846,114 @@ class _EditProductDialogState extends ConsumerState<EditProductDialog> {
                     );
                   },
                 ),
-              ),
-              const SizedBox(width: 8),
-              Checkbox(
-                value: _isCreatingNewUnit,
-                onChanged: (value) {
-                  setState(() {
-                    _isCreatingNewUnit = value ?? false;
-                    if (_isCreatingNewUnit) {
-                      _selectedUnitId = null;
-                    }
-                  });
-                },
-              ),
-              const Text('Add New'),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (_isCreatingNewUnit)
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: TextFormField(
-                controller: _newUnitController,
-                decoration: const InputDecoration(
-                  labelText: 'New Unit Name *',
-                  hintText: 'Enter unit name',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: AppSpacing.xs),
+                _buildAddNewToggle(
+                  value: _isCreatingNewUnit,
+                  label: 'Add new unit',
+                  onChanged: (value) {
+                    setState(() {
+                      _isCreatingNewUnit = value ?? false;
+                      if (_isCreatingNewUnit) {
+                        _selectedUnitId = null;
+                      }
+                    });
+                  },
                 ),
-                validator: (value) {
-                  if (_isCreatingNewUnit && (value == null || value.trim().isEmpty)) {
-                    return 'Unit name is required';
-                  }
-                  return null;
-                },
-              ),
+                if (_isCreatingNewUnit) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  TextFormField(
+                    controller: _newUnitController,
+                    decoration: const InputDecoration(
+                      labelText: 'New Unit Name *',
+                      hintText: 'Enter unit name',
+                    ),
+                    validator: (value) {
+                      if (_isCreatingNewUnit && (value == null || value.trim().isEmpty)) {
+                        return 'Unit name is required';
+                      }
+                      return null;
+                    },
+                  ),
+                ],
+              ],
             ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 
   Widget _buildStep5FarmerStatus() {
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Farmer & Status',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 16),
-          Consumer(
-            builder: (context, ref, child) {
-              final farmersAsync = ref.watch(farmersStreamProvider);
-              
-              return farmersAsync.when(
-                data: (farmers) {
-                  final activeFarmers = farmers
-                      .where((farmer) => !farmer.isDeleted && farmer.isActive)
-                      .toList();
-                  
-                  return DropdownButtonFormField<String>(
-                    value: _selectedFarmerId,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildStepHeader(
+          'Farmer & Status',
+          'Who supplies this product and whether customers can see it',
+        ),
+        Consumer(
+          builder: (context, ref, child) {
+            final farmersAsync = ref.watch(farmersStreamProvider);
+
+            return farmersAsync.when(
+              data: (farmers) {
+                final activeFarmers = farmers
+                    .where((farmer) => !farmer.isDeleted && farmer.isActive)
+                    .toList();
+
+                return DropdownButtonFormField<String>(
+                  value: _selectedFarmerId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Farmer',
+                    hintText: 'Select farmer (optional)',
+                    prefixIcon: Icon(Icons.agriculture_outlined),
+                  ),
+                  items: activeFarmers.isEmpty
+                      ? [
+                          const DropdownMenuItem(
+                            value: '',
+                            child: Text('No farmers available'),
+                          ),
+                        ]
+                      : activeFarmers
+                          .map(
+                            (farmer) => DropdownMenuItem(
+                              value: farmer.id,
+                              child: Text(
+                                farmer.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                  onChanged: (value) {
+                    setState(() {
+                      _selectedFarmerId = value;
+                    });
+                  },
+                );
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stack) =>
+                  DropdownButtonFormField<String>(
                     decoration: const InputDecoration(
                       labelText: 'Farmer',
-                      hintText: 'Select farmer (optional)',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.agriculture),
+                      prefixIcon: Icon(Icons.agriculture_outlined),
                     ),
-                    items: activeFarmers.isEmpty
-                        ? [
-                            const DropdownMenuItem(
-                              value: '',
-                              child: Text('No farmers available'),
-                            ),
-                          ]
-                        : activeFarmers
-                            .map((farmer) => DropdownMenuItem(
-                                  value: farmer.id,
-                                  child: Text(farmer.name),
-                                ))
-                            .toList(),
-                    onChanged: (value) {
-                      setState(() {
-                        _selectedFarmerId = value;
-                      });
-                    },
-                  );
-                },
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, stack) => 
-                    DropdownButtonFormField<String>(
-                      decoration: const InputDecoration(
-                        labelText: 'Farmer',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.agriculture),
-                      ),
-                      items: const [],
-                      onChanged: null,
-                    ),
-              );
-            },
+                    items: const [],
+                    onChanged: null,
+                  ),
+            );
+          },
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Container(
+          decoration: BoxDecoration(
+            borderRadius: AppRadius.mdAll,
+            border: Border.all(color: AppColors.border),
           ),
-          const SizedBox(height: 16),
-          SwitchListTile(
+          child: SwitchListTile(
             title: const Text('Active Status'),
             subtitle: const Text('Enable this product for customers'),
             value: _isActive,
@@ -931,110 +963,86 @@ class _EditProductDialogState extends ConsumerState<EditProductDialog> {
               });
             },
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
-  Widget _buildNavigationButtons() {
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          if (_currentStep > 0)
-            ElevatedButton.icon(
-              onPressed: () {
-                setState(() {
-                  _currentStep--;
-                });
-              },
-              icon: const Icon(Icons.arrow_back),
-              label: const Text('Back'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.grey[600],
-                foregroundColor: Colors.white,
-              ),
-            )
-          else
-            const SizedBox.shrink(),
-          if (_currentStep < _totalSteps - 1)
-            ElevatedButton.icon(
-              onPressed: () {
-                if (_formKey.currentState!.validate()) {
-                  setState(() {
-                    _currentStep++;
-                  });
-                }
-              },
-              icon: const Icon(Icons.arrow_forward),
-              label: const Text('Next'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue[700],
-                foregroundColor: Colors.white,
-              ),
-            )
-          else
-            ElevatedButton.icon(
-              onPressed: _isLoading ? null : _handleSubmit,
-              icon: _isLoading
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                      ),
-                    )
-                  : const Icon(Icons.check),
-              label: Text(_isLoading ? 'Updating...' : 'Update Product'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green[700],
-                foregroundColor: Colors.white,
-              ),
-            ),
-        ],
-      ),
-    );
+  List<Widget> _buildNavigationButtons() {
+    return [
+      if (_currentStep > 0)
+        OutlinedButton.icon(
+          onPressed: () {
+            setState(() {
+              _currentStep--;
+            });
+          },
+          icon: const Icon(Icons.arrow_back, size: 18),
+          label: const Text('Back'),
+        )
+      else
+        OutlinedButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+      if (_currentStep < _totalSteps - 1)
+        ElevatedButton.icon(
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              setState(() {
+                _currentStep++;
+              });
+            }
+          },
+          icon: const Icon(Icons.arrow_forward, size: 18),
+          label: const Text('Next'),
+        )
+      else
+        ElevatedButton.icon(
+          onPressed: _isLoading ? null : _handleSubmit,
+          icon: _isLoading
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  ),
+                )
+              : const Icon(Icons.check, size: 18),
+          label: Text(_isLoading ? 'Updating...' : 'Update Product'),
+        ),
+    ];
   }
 
   Widget _buildSummaryPanel() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: Colors.grey[50],
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey[300]!),
+        color: AppColors.surfaceMuted,
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Product Summary',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.titleSmall,
           ),
-          const SizedBox(height: 16),
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildSummaryItem('Product Name', _nameController.text),
-                  _buildSummaryItem('Display Name', _displayNameController.text),
-                  _buildSummaryItem('Description', _descriptionController.text, maxLines: 2),
-                  _buildSummaryItem('Price', _priceController.text),
-                  _buildSummaryItem('Profit Margin', _profitMarginController.text),
-                  _buildSummaryItem('Stock', _stockController.text),
-                  if (_imageUrl != null)
-                    _buildSummaryItem('Image', 'Uploaded', maxLines: 2),
-                  _buildSummaryItem('Category', _isCreatingNewCategory ? _newCategoryController.text : _selectedCategoryId ?? 'Not selected'),
-                  _buildSummaryItem('Unit', _isCreatingNewUnit ? _newUnitController.text : _selectedUnitId ?? 'Not selected'),
-                  _buildSummaryItem('Farmer', _selectedFarmerId ?? 'Not selected'),
-                  _buildSummaryItem('Status', _isActive ? 'Active' : 'Inactive'),
-                ],
-              ),
-            ),
-          ),
+          const SizedBox(height: AppSpacing.md),
+          _buildSummaryItem('Product Name', _nameController.text),
+          _buildSummaryItem('Display Name', _displayNameController.text),
+          _buildSummaryItem('Description', _descriptionController.text, maxLines: 2),
+          _buildSummaryItem('Price', _priceController.text),
+          _buildSummaryItem('Profit Margin', _profitMarginController.text),
+          _buildSummaryItem('Stock', _stockController.text),
+          if (_imageUrl != null)
+            _buildSummaryItem('Image', 'Uploaded', maxLines: 2),
+          _buildSummaryItem('Category', _isCreatingNewCategory ? _newCategoryController.text : _selectedCategoryId ?? 'Not selected'),
+          _buildSummaryItem('Unit', _isCreatingNewUnit ? _newUnitController.text : _selectedUnitId ?? 'Not selected'),
+          _buildSummaryItem('Farmer', _selectedFarmerId ?? 'Not selected'),
+          _buildSummaryItem('Status', _isActive ? 'Active' : 'Inactive'),
         ],
       ),
     );
@@ -1042,25 +1050,21 @@ class _EditProductDialogState extends ConsumerState<EditProductDialog> {
 
   Widget _buildSummaryItem(String label, String value, {int maxLines = 1}) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey[600],
-              fontWeight: FontWeight.w500,
-            ),
+            style: Theme.of(context).textTheme.labelSmall,
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: AppSpacing.xxs),
           Text(
             value.isEmpty ? 'Not filled' : value,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w500,
+                ),
             maxLines: maxLines,
             overflow: TextOverflow.ellipsis,
           ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:f2c/core/config/app_config.dart';
 import 'package:f2c/core/constants/app_constants.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/core/widgets/f2c_logo.dart';
 import 'package:f2c/features/authentication/providers/auth_providers.dart';
 import 'package:f2c/features/authentication/providers/system_setup_provider.dart';
@@ -104,98 +105,115 @@ class _SplashPageState extends ConsumerState<SplashPage> with TickerProviderStat
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5DC), // Beige background like in the image
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Animated F2C Logo
-            ScaleTransition(
-              scale: _scaleAnimation,
-              child: Container(
-                width: 200,
-                height: 200,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
-                      blurRadius: 20,
-                      spreadRadius: 5,
+      backgroundColor: AppColors.background,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [AppColors.primarySubtle, AppColors.background],
+          ),
+        ),
+        child: SizedBox.expand(
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Animated F2C logo on a softly pulsing halo
+                    SizedBox(
+                      width: 168,
+                      height: 168,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          FadeTransition(
+                            opacity: _rotateAnimation,
+                            child: Container(
+                              width: 168,
+                              height: 168,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppColors.primarySoft,
+                              ),
+                            ),
+                          ),
+                          ScaleTransition(
+                            scale: _scaleAnimation,
+                            child: Container(
+                              width: 120,
+                              height: 120,
+                              padding: const EdgeInsets.all(18),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(32),
+                                border: Border.all(color: AppColors.border),
+                                boxShadow: AppShadows.md,
+                              ),
+                              child: const F2CLogo(
+                                size: 84,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+                    const SizedBox(height: AppSpacing.xl),
+                    // Animated app name
+                    FadeTransition(
+                      opacity: _fadeAnimation,
+                      child: Text(
+                        AppConstants.appFullName,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: AppColors.primaryHover,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xxl),
+                    // Subtle loading indicator
+                    SizedBox(
+                      width: 160,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                        child: const LinearProgressIndicator(
+                          minHeight: 4,
+                          backgroundColor: AppColors.primarySoft,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    // Version text
+                    FadeTransition(
+                      opacity: _fadeAnimation,
+                      child: Text(
+                        'Version ${AppConfig.instance.fullVersion}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                    if (AppConfig.instance.environment.showEnvironmentBadge) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      FadeTransition(
+                        opacity: _fadeAnimation,
+                        child: AppStatusBadge(
+                          label: AppConfig.instance.environmentName,
+                          tone: AppTone.warning,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
-                child: const ClipOval(
-                  child: Padding(
-                    padding: EdgeInsets.all(20),
-                    child: F2CLogo(
-                      size: 160,
-                      color: Color(0xFF4CAF50),
-                    ),
-                  ),
-                ),
               ),
             ),
-            const SizedBox(height: 32),
-            // Animated App Name
-            FadeTransition(
-              opacity: _fadeAnimation,
-              child: Text(
-                AppConstants.appFullName,
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF2E7D32), // Dark green
-                      letterSpacing: 1.2,
-                    ),
-              ),
-            ),
-            const SizedBox(height: 48),
-            // Animated Loading Indicator
-            RotationTransition(
-              turns: _rotateAnimation,
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: const Color(0xFF4CAF50),
-                    width: 3,
-                  ),
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.eco,
-                    color: Color(0xFF4CAF50),
-                    size: 20,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            // Version Text
-            FadeTransition(
-              opacity: _fadeAnimation,
-              child: Text(
-                'Version ${AppConfig.instance.fullVersion}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Colors.grey[600],
-                    ),
-              ),
-            ),
-            if (AppConfig.instance.environment.showEnvironmentBadge) ...[
-              const SizedBox(height: 8),
-              FadeTransition(
-                opacity: _fadeAnimation,
-                child: Chip(
-                  label: Text(AppConfig.instance.environmentName),
-                  backgroundColor: Colors.orange,
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/features/admin/models/farmer_model.dart';
 import 'package:f2c/features/admin/providers/farmer_providers.dart';
 import 'package:f2c/features/authentication/providers/auth_providers.dart';
@@ -122,206 +123,171 @@ class _EditFarmerDialogState extends ConsumerState<EditFarmerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Container(
-        width: 600,
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Edit Farmer',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
+    return AppDialog(
+      title: 'Edit Farmer',
+      subtitle: 'Update farmer profile and contact details',
+      icon: Icons.edit_outlined,
+      maxWidth: 680,
+      actions: [
+        OutlinedButton(
+          onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton.icon(
+          onPressed: _isLoading ? null : _handleSubmit,
+          icon: _isLoading
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  ),
+                )
+              : const Icon(Icons.check, size: 18),
+          label: Text(_isLoading ? 'Updating...' : 'Update Farmer'),
+        ),
+      ],
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const AppFormSectionLabel('Farmer details'),
+            AppFormGrid(
+              children: [
+                TextFormField(
+                  controller: _nameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Farmer Name *',
+                    hintText: 'Enter farmer name',
+                    helperText: 'Internal name for records',
+                    prefixIcon: Icon(Icons.person_outline),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Farmer name is required';
+                    }
+                    return null;
+                  },
+                ),
+                TextFormField(
+                  controller: _displayNameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Display Name (Optional)',
+                    hintText: 'Name shown to customers',
+                    helperText: 'Leave empty to use farmer name',
+                    prefixIcon: Icon(Icons.badge_outlined),
+                  ),
+                ),
+                TextFormField(
+                  controller: _phoneController,
+                  decoration: const InputDecoration(
+                    labelText: 'Phone *',
+                    hintText: '+91 98765 43210',
+                    prefixIcon: Icon(Icons.phone_outlined),
+                  ),
+                  keyboardType: TextInputType.phone,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Phone is required';
+                    }
+                    return null;
+                  },
+                ),
+                TextFormField(
+                  controller: _alternativePhoneController,
+                  decoration: const InputDecoration(
+                    labelText: 'Alternative Phone (Optional)',
+                    hintText: '+91 98765 43211',
+                    prefixIcon: Icon(Icons.phone_android_outlined),
+                  ),
+                  keyboardType: TextInputType.phone,
+                ),
+                AppFormGridItem(
+                  fullWidth: true,
+                  child: TextFormField(
+                    controller: _emailController,
+                    decoration: const InputDecoration(
+                      labelText: 'Email *',
+                      hintText: 'farmer@example.com',
+                      prefixIcon: Icon(Icons.email_outlined),
                     ),
+                    keyboardType: TextInputType.emailAddress,
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Email is required';
+                      }
+                      if (!value.contains('@')) {
+                        return 'Invalid email';
+                      }
+                      return null;
+                    },
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              TextFormField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Farmer Name *',
-                  hintText: 'Enter farmer name',
-                  helperText: 'Internal name for records',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.person),
                 ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Farmer name is required';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _displayNameController,
-                decoration: InputDecoration(
-                  labelText: 'Display Name (Optional)',
-                  hintText: 'Name shown to customers',
-                  helperText: 'Leave empty to use farmer name',
-                  helperStyle: TextStyle(color: Colors.grey[600], fontSize: 11),
-                  border: const OutlineInputBorder(),
-                  prefixIcon: const Icon(Icons.badge, color: Colors.blue),
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _phoneController,
-                decoration: const InputDecoration(
-                  labelText: 'Phone *',
-                  hintText: '+91 98765 43210',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.phone),
-                ),
-                keyboardType: TextInputType.phone,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Phone is required';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _alternativePhoneController,
-                decoration: const InputDecoration(
-                  labelText: 'Alternative Phone (Optional)',
-                  hintText: '+91 98765 43211',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.phone_android),
-                ),
-                keyboardType: TextInputType.phone,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _emailController,
-                decoration: const InputDecoration(
-                  labelText: 'Email *',
-                  hintText: 'farmer@example.com',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.email),
-                ),
-                keyboardType: TextInputType.emailAddress,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Email is required';
-                  }
-                  if (!value.contains('@')) {
-                    return 'Invalid email';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _addressController,
-                decoration: const InputDecoration(
-                  labelText: 'Address *',
-                  hintText: 'Enter address',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.location_on),
-                ),
-                maxLines: 2,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Address is required';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _locationController,
-                decoration: const InputDecoration(
-                  labelText: 'Location *',
-                  hintText: 'Enter location (city/village)',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.place),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Location is required';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<bool>(
-                value: _isActive,
-                decoration: const InputDecoration(
-                  labelText: 'Status *',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.toggle_on_outlined),
-                ),
-                items: const [
-                  DropdownMenuItem(
-                    value: true,
-                    child: Text('Active'),
-                  ),
-                  DropdownMenuItem(
-                    value: false,
-                    child: Text('Inactive'),
-                  ),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() => _isActive = value);
-                  }
-                },
-              ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed:
-                        _isLoading ? null : () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
-                  ),
-                  const SizedBox(width: 16),
-                  ElevatedButton.icon(
-                    onPressed: _isLoading ? null : _handleSubmit,
-                    icon: _isLoading
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
-                            ),
-                          )
-                        : const Icon(Icons.check),
-                    label: Text(_isLoading ? 'Updating...' : 'Update Farmer'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green[700],
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 16,
-                      ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            const AppFormSectionLabel('Address'),
+            AppFormGrid(
+              children: [
+                AppFormGridItem(
+                  fullWidth: true,
+                  child: TextFormField(
+                    controller: _addressController,
+                    decoration: const InputDecoration(
+                      labelText: 'Address *',
+                      hintText: 'Enter address',
+                      prefixIcon: Icon(Icons.location_on_outlined),
                     ),
+                    maxLines: 2,
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Address is required';
+                      }
+                      return null;
+                    },
                   ),
-                ],
-              ),
-            ],
-          ),
+                ),
+                TextFormField(
+                  controller: _locationController,
+                  decoration: const InputDecoration(
+                    labelText: 'Location *',
+                    hintText: 'Enter location (city/village)',
+                    prefixIcon: Icon(Icons.place_outlined),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Location is required';
+                    }
+                    return null;
+                  },
+                ),
+                DropdownButtonFormField<bool>(
+                  value: _isActive,
+                  decoration: const InputDecoration(
+                    labelText: 'Status *',
+                    prefixIcon: Icon(Icons.toggle_on_outlined),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: true,
+                      child: Text('Active'),
+                    ),
+                    DropdownMenuItem(
+                      value: false,
+                      child: Text('Inactive'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() => _isActive = value);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

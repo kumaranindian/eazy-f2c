@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:f2c/core/shared/utils/validators.dart';
 import 'package:f2c/core/constants/app_constants.dart';
+import 'package:f2c/core/shared/utils/validators.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/features/authentication/models/user_model.dart';
 import 'package:f2c/features/authentication/models/user_role.dart';
 import 'package:f2c/features/authentication/providers/auth_providers.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 final userDetailProvider = FutureProvider.family<UserModel, String>((ref, userId) async {
   final userRepo = ref.watch(userRepositoryProvider);
@@ -114,149 +115,175 @@ class _UserEditPageState extends ConsumerState<UserEditPage> {
     final userAsync = ref.watch(userDetailProvider(widget.userId));
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.canPop()
+              ? context.pop()
+              : context.go(RouteNames.adminUsers),
+        ),
         title: const Text('Edit User'),
       ),
       body: userAsync.when(
         data: (user) {
           _initializeForm(user);
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+          return AppPage(
+            maxWidth: 840,
             child: Form(
               key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          CircleAvatar(
-                            radius: 40,
-                            backgroundImage: NetworkImage(user.avatarUrl),
+              child: AppSectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        AppAvatar(
+                          name: user.name,
+                          imageUrl: user.profileImage,
+                          size: 56,
+                        ),
+                        const SizedBox(width: AppSpacing.lg),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '@${user.username}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                user.email,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            '@${user.username}',
-                            style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    const Divider(),
+                    const SizedBox(height: AppSpacing.xl),
+                    const AppFormSectionLabel('Details'),
+                    AppFormGrid(
+                      children: [
+                        AppFormGridItem(
+                          fullWidth: true,
+                          child: DropdownButtonFormField<UserRole>(
+                            value: _selectedRole,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Role',
+                              prefixIcon: Icon(Icons.badge_outlined, size: 20),
+                            ),
+                            items: UserRole.values.map((role) {
+                              return DropdownMenuItem(
+                                value: role,
+                                child: Text(role.displayName),
+                              );
+                            }).toList(),
+                            onChanged: _isLoading
+                                ? null
+                                : (value) {
+                                    if (value != null) {
+                                      setState(() => _selectedRole = value);
+                                    }
+                                  },
+                            validator: (value) =>
+                                value == null ? ValidationMessages.roleRequired : null,
                           ),
-                          Text(
-                            user.email,
-                            style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        AppFormGridItem(
+                          fullWidth: true,
+                          child: TextFormField(
+                            controller: _nameController,
+                            decoration: const InputDecoration(
+                              labelText: 'Full Name',
+                              prefixIcon: Icon(Icons.person_outline, size: 20),
+                            ),
+                            validator: Validators.validateName,
+                            enabled: !_isLoading,
                           ),
-                        ],
+                        ),
+                        TextFormField(
+                          controller: _mobileController,
+                          decoration: const InputDecoration(
+                            labelText: 'Mobile',
+                            prefixIcon: Icon(Icons.phone_outlined, size: 20),
+                          ),
+                          keyboardType: TextInputType.phone,
+                          validator: Validators.validateMobile,
+                          enabled: !_isLoading,
+                        ),
+                        TextFormField(
+                          controller: _alternativeMobileController,
+                          decoration: const InputDecoration(
+                            labelText: 'Alternative Mobile (Optional)',
+                            prefixIcon: Icon(Icons.phone_android_outlined, size: 20),
+                          ),
+                          keyboardType: TextInputType.phone,
+                          enabled: !_isLoading,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    Container(
+                      decoration: BoxDecoration(
+                        borderRadius: AppRadius.mdAll,
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: SwitchListTile(
+                        title: const Text('Active'),
+                        subtitle: const Text('User can login'),
+                        value: _isActive,
+                        onChanged: _isLoading
+                            ? null
+                            : (value) {
+                                setState(() => _isActive = value);
+                              },
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                  DropdownButtonFormField<UserRole>(
-                    value: _selectedRole,
-                    decoration: const InputDecoration(
-                      labelText: 'Role',
-                      prefixIcon: Icon(Icons.badge),
+                    const SizedBox(height: AppSpacing.xl),
+                    const Divider(),
+                    const SizedBox(height: AppSpacing.lg),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final button = ElevatedButton(
+                          onPressed: _isLoading ? null : _handleUpdateUser,
+                          child: _isLoading
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Text('Update User'),
+                        );
+                        return constraints.maxWidth < 480
+                            ? button
+                            : Align(alignment: Alignment.centerRight, child: button);
+                      },
                     ),
-                    items: UserRole.values.map((role) {
-                      return DropdownMenuItem(
-                        value: role,
-                        child: Text(role.displayName),
-                      );
-                    }).toList(),
-                    onChanged: _isLoading
-                        ? null
-                        : (value) {
-                            if (value != null) {
-                              setState(() => _selectedRole = value);
-                            }
-                          },
-                    validator: (value) =>
-                        value == null ? ValidationMessages.roleRequired : null,
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Full Name',
-                      prefixIcon: Icon(Icons.person),
-                    ),
-                    validator: Validators.validateName,
-                    enabled: !_isLoading,
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _mobileController,
-                    decoration: const InputDecoration(
-                      labelText: 'Mobile',
-                      prefixIcon: Icon(Icons.phone),
-                    ),
-                    keyboardType: TextInputType.phone,
-                    validator: Validators.validateMobile,
-                    enabled: !_isLoading,
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _alternativeMobileController,
-                    decoration: const InputDecoration(
-                      labelText: 'Alternative Mobile (Optional)',
-                      prefixIcon: Icon(Icons.phone_android),
-                    ),
-                    keyboardType: TextInputType.phone,
-                    enabled: !_isLoading,
-                  ),
-                  const SizedBox(height: 16),
-                  SwitchListTile(
-                    title: const Text('Active'),
-                    subtitle: const Text('User can login'),
-                    value: _isActive,
-                    onChanged: _isLoading
-                        ? null
-                        : (value) {
-                            setState(() => _isActive = value);
-                          },
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton(
-                    onPressed: _isLoading ? null : _handleUpdateUser,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      foregroundColor: Colors.white,
-                    ),
-                    child: _isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text(
-                            'Update User',
-                            style: TextStyle(fontSize: 16),
-                          ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error, size: 48, color: Colors.red),
-              const SizedBox(height: 16),
-              Text('Error: $error'),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => ref.invalidate(userDetailProvider(widget.userId)),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
+        loading: () => const AppLoadingState(),
+        error: (error, stack) => AppErrorState(
+          message: 'Error: $error',
+          onRetry: () => ref.invalidate(userDetailProvider(widget.userId)),
         ),
       ),
     );

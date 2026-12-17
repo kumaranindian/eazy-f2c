@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/core/widgets/farmer_group_header.dart';
 import 'package:f2c/features/customer/models/bill_model.dart';
 import 'package:f2c/features/customer/services/pdf_service.dart';
@@ -14,189 +15,165 @@ class BillViewDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 800, maxHeight: 900),
-        child: Column(
-          children: [
-            _buildHeader(context),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: _buildBillContent(),
-              ),
-            ),
-            _buildFooter(context),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.green[700],
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(12),
-          topRight: Radius.circular(12),
-        ),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.receipt_long, color: Colors.white, size: 28),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Invoice',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  bill.billNumber,
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 14,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (bill.hasVariations)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.orange,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Text(
-                'UPDATED',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          const SizedBox(width: 12),
-          IconButton(
-            icon: const Icon(Icons.close, color: Colors.white),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBillContent() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildCompanyInfo(),
-        const SizedBox(height: 24),
-        _buildCustomerInfo(),
-        const SizedBox(height: 24),
-        _buildOrderInfo(),
-        const SizedBox(height: 24),
-        _buildItemsTable(),
-        const SizedBox(height: 24),
-        _buildTotals(),
-        if (bill.packagingNotes != null) ...[
-          const SizedBox(height: 24),
-          _buildNotes(),
-        ],
+    return AppDialog(
+      title: 'Invoice',
+      subtitle: bill.billNumber,
+      icon: Icons.receipt_long_outlined,
+      maxWidth: 820,
+      onClose: () => Navigator.of(context).pop(),
+      actions: [
+        _buildPrintButton(context),
       ],
+      child: _buildBillContent(context),
     );
   }
 
-  Widget _buildCompanyInfo() {
-    return Column(
+  Widget _buildBillContent(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrow = constraints.maxWidth < 560;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildInvoiceHeader(context, narrow),
+            const SizedBox(height: AppSpacing.xl),
+            _buildOrderInfo(constraints.maxWidth),
+            const SizedBox(height: AppSpacing.lg),
+            _buildCustomerInfo(context),
+            const SizedBox(height: AppSpacing.xl),
+            _buildItemsTable(context, narrow),
+            const SizedBox(height: AppSpacing.xl),
+            Align(
+              alignment: Alignment.centerRight,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: narrow ? double.infinity : 380,
+                ),
+                child: _buildTotals(context),
+              ),
+            ),
+            if (bill.packagingNotes != null) ...[
+              const SizedBox(height: AppSpacing.xl),
+              _buildNotes(context),
+            ],
+            const SizedBox(height: AppSpacing.xl),
+            Text(
+              'Generated: ${DateFormat('dd MMM yyyy, hh:mm a').format(bill.generatedAt)}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildInvoiceHeader(BuildContext context, bool narrow) {
+    final theme = Theme.of(context);
+
+    final company = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           'F2C - Farm2Community',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: Colors.green[800],
+          style: theme.textTheme.titleLarge?.copyWith(
+            color: AppColors.primary,
+            fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xs),
         Text(
           'Fresh from Farm to Your Community',
+          style: theme.textTheme.bodyMedium,
+        ),
+      ],
+    );
+
+    final billMeta = Column(
+      crossAxisAlignment:
+          narrow ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text(
+          'INVOICE',
           style: TextStyle(
-            fontSize: 14,
-            color: Colors.grey[600],
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.8,
+            color: AppColors.textTertiary,
           ),
         ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          bill.billNumber,
+          style: theme.textTheme.titleMedium,
+        ),
+        if (bill.hasVariations) ...[
+          const SizedBox(height: AppSpacing.sm),
+          const AppStatusBadge(
+            label: 'UPDATED',
+            tone: AppTone.warning,
+            icon: Icons.edit_note,
+          ),
+        ],
+      ],
+    );
+
+    if (narrow) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          company,
+          const SizedBox(height: AppSpacing.lg),
+          billMeta,
+        ],
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: company),
+        const SizedBox(width: AppSpacing.lg),
+        billMeta,
       ],
     );
   }
 
-  Widget _buildCustomerInfo() {
+  Widget _buildCustomerInfo(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: Colors.grey[50],
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey[300]!),
+        color: AppColors.surfaceMuted,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Bill To:',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: Colors.grey,
-            ),
-          ),
-          const SizedBox(height: 8),
+          const AppFormSectionLabel('Bill To:'),
           Text(
             bill.customerName,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
+            style: theme.textTheme.titleMedium,
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             bill.customerPhone,
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey[700],
-            ),
+            style: theme.textTheme.bodyMedium,
           ),
           if (bill.customerEmail != null) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xxs),
             Text(
               bill.customerEmail!,
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey[700],
-              ),
+              style: theme.textTheme.bodyMedium,
             ),
           ],
           if (bill.customerAddress != null) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xxs),
             Text(
               bill.customerAddress!,
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey[700],
-              ),
+              style: theme.textTheme.bodyMedium,
             ),
           ],
         ],
@@ -204,65 +181,75 @@ class BillViewDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildOrderInfo() {
-    return Row(
+  Widget _buildOrderInfo(double maxWidth) {
+    final cards = [
+      _buildInfoCard(
+        'Order Date',
+        DateFormat('dd MMM yyyy').format(bill.orderDate),
+        Icons.calendar_today_outlined,
+      ),
+      _buildInfoCard(
+        'Delivery Date',
+        DateFormat('dd MMM yyyy').format(bill.deliveryDate),
+        Icons.local_shipping_outlined,
+      ),
+      _buildInfoCard(
+        'Schedule',
+        bill.scheduleName,
+        Icons.schedule,
+      ),
+    ];
+
+    const spacing = AppSpacing.md;
+    final columns = maxWidth >= 560 ? 3 : (maxWidth >= 360 ? 2 : 1);
+    final cellWidth = (maxWidth - spacing * (columns - 1)) / columns;
+
+    return Wrap(
+      spacing: spacing,
+      runSpacing: spacing,
       children: [
-        Expanded(
-          child: _buildInfoCard(
-            'Order Date',
-            DateFormat('dd MMM yyyy').format(bill.orderDate),
-            Icons.calendar_today,
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: _buildInfoCard(
-            'Delivery Date',
-            DateFormat('dd MMM yyyy').format(bill.deliveryDate),
-            Icons.local_shipping,
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: _buildInfoCard(
-            'Schedule',
-            bill.scheduleName,
-            Icons.schedule,
-          ),
-        ),
+        for (final card in cards) SizedBox(width: cellWidth, child: card),
       ],
     );
   }
 
   Widget _buildInfoCard(String label, String value, IconData icon) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: Colors.green[50],
-        borderRadius: BorderRadius.circular(8),
+        color: AppColors.surface,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 16, color: Colors.green[700]),
+              Icon(icon, size: 16, color: AppColors.textTertiary),
               const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey[600],
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textTertiary,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             value,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 14,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
             ),
           ),
         ],
@@ -270,31 +257,46 @@ class BillViewDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildItemsTable() {
+  Widget _buildItemsTable(BuildContext context, bool narrow) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Items',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
+          style: Theme.of(context).textTheme.titleMedium,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         Container(
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey[300]!),
-            borderRadius: BorderRadius.circular(8),
+            color: AppColors.surface,
+            border: Border.all(color: AppColors.border),
+            borderRadius: AppRadius.mdAll,
           ),
+          clipBehavior: Clip.antiAlias,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildTableHeader(),
+              if (!narrow) _buildTableHeader(),
               ...buildFarmerGroupedWidgets(
                 bill.items,
                 farmerIdOf: (item) => item.farmerId,
                 farmerNameOf: (item) => item.farmerName,
-                itemBuilder: (item, index) => _buildTableRow(item, index),
+                itemBuilder: (item, index) => narrow
+                    ? _buildCompactRow(item, index)
+                    : _buildTableRow(item, index),
+              ).map(
+                (widget) => widget is FarmerGroupHeader
+                    ? Container(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                        decoration: const BoxDecoration(
+                          color: AppColors.primarySubtle,
+                          border: Border(
+                            top: BorderSide(color: AppColors.border),
+                          ),
+                        ),
+                        child: widget,
+                      )
+                    : widget,
               ),
             ],
           ),
@@ -303,37 +305,32 @@ class BillViewDialog extends StatelessWidget {
     );
   }
 
+  static const TextStyle _headerStyle = TextStyle(
+    fontWeight: FontWeight.w600,
+    fontSize: 12,
+    color: AppColors.textTertiary,
+    letterSpacing: 0.2,
+  );
+
   Widget _buildTableHeader() {
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.grey[100],
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(8),
-          topRight: Radius.circular(8),
-        ),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      color: AppColors.surfaceMuted,
       child: Row(
         children: [
           const SizedBox(
-            width: 40,
-            child: Text(
-              '#',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-            ),
+            width: 32,
+            child: Text('#', style: _headerStyle),
           ),
           const Expanded(
             flex: 3,
-            child: Text(
-              'Product',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-            ),
+            child: Text('Product', style: _headerStyle),
           ),
           const Expanded(
             flex: 2,
             child: Text(
               'Ordered',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+              style: _headerStyle,
               textAlign: TextAlign.center,
             ),
           ),
@@ -342,7 +339,7 @@ class BillViewDialog extends StatelessWidget {
               flex: 2,
               child: Text(
                 'Actual',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                style: _headerStyle,
                 textAlign: TextAlign.center,
               ),
             ),
@@ -350,7 +347,7 @@ class BillViewDialog extends StatelessWidget {
             flex: 2,
             child: Text(
               'Price',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+              style: _headerStyle,
               textAlign: TextAlign.right,
             ),
           ),
@@ -358,7 +355,7 @@ class BillViewDialog extends StatelessWidget {
             flex: 2,
             child: Text(
               'Amount',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+              style: _headerStyle,
               textAlign: TextAlign.right,
             ),
           ),
@@ -367,22 +364,42 @@ class BillViewDialog extends StatelessWidget {
     );
   }
 
+  Widget _buildVariationReason(BillItemModel item) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.warningSoft,
+        borderRadius: AppRadius.smAll,
+      ),
+      child: Text(
+        item.variationReason!,
+        style: const TextStyle(
+          fontSize: 11,
+          color: AppColors.warning,
+        ),
+      ),
+    );
+  }
+
   Widget _buildTableRow(BillItemModel item, int index) {
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: const BoxDecoration(
         border: Border(
-          top: BorderSide(color: Colors.grey[200]!),
+          top: BorderSide(color: AppColors.border),
         ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 40,
+            width: 32,
             child: Text(
               '${index + 1}',
-              style: TextStyle(color: Colors.grey[600], fontSize: 12),
+              style: const TextStyle(
+                color: AppColors.textTertiary,
+                fontSize: 12,
+              ),
             ),
           ),
           Expanded(
@@ -395,33 +412,20 @@ class BillViewDialog extends StatelessWidget {
                   style: const TextStyle(
                     fontWeight: FontWeight.w500,
                     fontSize: 13,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Farmer: ${item.farmerName}',
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 11,
-                    color: Colors.grey[600],
+                    color: AppColors.textTertiary,
                   ),
                 ),
                 if (item.hasVariation && item.variationReason != null) ...[
                   const SizedBox(height: 4),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.orange[50],
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      item.variationReason!,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Colors.orange[800],
-                      ),
-                    ),
-                  ),
+                  _buildVariationReason(item),
                 ],
               ],
             ),
@@ -432,7 +436,9 @@ class BillViewDialog extends StatelessWidget {
               item.formattedOrderedQuantity,
               style: TextStyle(
                 fontSize: 12,
-                color: item.hasVariation ? Colors.grey[500] : Colors.black87,
+                color: item.hasVariation
+                    ? AppColors.textMuted
+                    : AppColors.textPrimary,
                 decoration:
                     item.hasVariation ? TextDecoration.lineThrough : null,
               ),
@@ -447,9 +453,10 @@ class BillViewDialog extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight:
-                      item.hasVariation ? FontWeight.bold : FontWeight.normal,
-                  color:
-                      item.hasVariation ? Colors.orange[800] : Colors.black87,
+                      item.hasVariation ? FontWeight.w700 : FontWeight.normal,
+                  color: item.hasVariation
+                      ? AppColors.warning
+                      : AppColors.textPrimary,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -458,7 +465,10 @@ class BillViewDialog extends StatelessWidget {
             flex: 2,
             child: Text(
               '₹${item.finalPrice.toStringAsFixed(2)}/${item.orderedUnit}',
-              style: const TextStyle(fontSize: 11),
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
               textAlign: TextAlign.right,
             ),
           ),
@@ -467,8 +477,9 @@ class BillViewDialog extends StatelessWidget {
             child: Text(
               '₹${item.finalAmount.toStringAsFixed(2)}',
               style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
               ),
               textAlign: TextAlign.right,
             ),
@@ -478,15 +489,120 @@ class BillViewDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildTotals() {
+  /// Phone layout of one bill line: the same values as [_buildTableRow],
+  /// stacked so nothing is squeezed into narrow columns.
+  Widget _buildCompactRow(BillItemModel item, int index) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
+      decoration: const BoxDecoration(
+        border: Border(
+          top: BorderSide(color: AppColors.border),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 24,
+            child: Text(
+              '${index + 1}',
+              style: const TextStyle(
+                color: AppColors.textTertiary,
+                fontSize: 12,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.productName,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w500,
+                    fontSize: 13,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Farmer: ${item.farmerName}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textTertiary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      item.formattedOrderedQuantity,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: item.hasVariation
+                            ? AppColors.textMuted
+                            : AppColors.textSecondary,
+                        decoration: item.hasVariation
+                            ? TextDecoration.lineThrough
+                            : null,
+                      ),
+                    ),
+                    if (bill.hasVariations)
+                      Text(
+                        item.formattedActualQuantity,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: item.hasVariation
+                              ? FontWeight.w700
+                              : FontWeight.normal,
+                          color: item.hasVariation
+                              ? AppColors.warning
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    Text(
+                      '× ₹${item.finalPrice.toStringAsFixed(2)}/${item.orderedUnit}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+                if (item.hasVariation && item.variationReason != null) ...[
+                  const SizedBox(height: 4),
+                  _buildVariationReason(item),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Text(
+            '₹${item.finalAmount.toStringAsFixed(2)}',
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTotals(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: Colors.grey[50],
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey[300]!),
+        color: AppColors.surfaceMuted,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Show ordered subtotal if there are variations
           if (bill.hasVariations &&
@@ -523,8 +639,11 @@ class BillViewDialog extends StatelessWidget {
             isBold: true,
             isLarge: true,
           ),
-          const SizedBox(height: 16),
-          _buildPaymentStatus(),
+          const SizedBox(height: AppSpacing.md),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _buildPaymentStatus(),
+          ),
         ],
       ),
     );
@@ -544,25 +663,31 @@ class BillViewDialog extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: isLarge ? 18 : 14,
-              fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
-              color:
-                  isGrey || isStrikethrough ? Colors.grey[600] : Colors.black87,
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: isLarge ? 17 : 14,
+                fontWeight: isBold ? FontWeight.w700 : FontWeight.normal,
+                color: isGrey || isStrikethrough
+                    ? AppColors.textTertiary
+                    : AppColors.textPrimary,
+              ),
             ),
           ),
+          const SizedBox(width: AppSpacing.md),
           Text(
             '${isVariation && amount > 0 ? '+' : ''}₹${amount.abs().toStringAsFixed(2)}',
             style: TextStyle(
-              fontSize: isLarge ? 18 : 14,
-              fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
+              fontSize: isLarge ? 17 : 14,
+              fontWeight: isBold ? FontWeight.w700 : FontWeight.w500,
               color: isVariation
-                  ? (amount > 0 ? Colors.red[700] : Colors.green[700])
-                  : (isGrey || isStrikethrough
-                      ? Colors.grey[600]
-                      : Colors.black87),
+                  ? (amount > 0 ? AppColors.error : AppColors.success)
+                  : (isLarge
+                      ? AppColors.primary
+                      : (isGrey || isStrikethrough
+                          ? AppColors.textTertiary
+                          : AppColors.textPrimary)),
               decoration: isStrikethrough ? TextDecoration.lineThrough : null,
             ),
           ),
@@ -593,68 +718,38 @@ class BillViewDialog extends StatelessWidget {
         statusText = 'UNKNOWN';
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: statusColor.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: statusColor),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            bill.paymentStatus == 'paid'
-                ? Icons.check_circle
-                : Icons.access_time,
-            size: 16,
-            color: statusColor,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            statusText,
-            style: TextStyle(
-              color: statusColor,
-              fontWeight: FontWeight.bold,
-              fontSize: 12,
-            ),
-          ),
-          if (bill.paidAt != null) ...[
-            const SizedBox(width: 8),
-            Text(
-              '• ${DateFormat('dd MMM yyyy').format(bill.paidAt!)}',
-              style: TextStyle(
-                color: statusColor,
-                fontSize: 11,
-              ),
-            ),
-          ],
-        ],
-      ),
+    return AppStatusBadge.fromColor(
+      label: bill.paidAt != null
+          ? '$statusText • ${DateFormat('dd MMM yyyy').format(bill.paidAt!)}'
+          : statusText,
+      color: statusColor,
+      icon: bill.paymentStatus == 'paid'
+          ? Icons.check_circle_outline
+          : Icons.access_time,
     );
   }
 
-  Widget _buildNotes() {
+  Widget _buildNotes(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: Colors.orange[50],
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.orange[200]!),
+        color: AppColors.warningSoft,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const Row(
             children: [
-              Icon(Icons.info_outline, size: 16, color: Colors.orange[800]),
-              const SizedBox(width: 8),
+              Icon(Icons.info_outline, size: 16, color: AppColors.warning),
+              SizedBox(width: 8),
               Text(
                 'Packaging Notes',
                 style: TextStyle(
                   fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.orange[800],
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.warning,
                 ),
               ),
             ],
@@ -662,9 +757,9 @@ class BillViewDialog extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             bill.packagingNotes!,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 13,
-              color: Colors.orange[900],
+              color: AppColors.textPrimary,
             ),
           ),
         ],
@@ -672,72 +767,36 @@ class BillViewDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildFooter(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.grey[100],
-        borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(12),
-          bottomRight: Radius.circular(12),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'Generated: ${DateFormat('dd MMM yyyy, hh:mm a').format(bill.generatedAt)}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey[600],
-                  ),
+  Widget _buildPrintButton(BuildContext context) {
+    return ElevatedButton.icon(
+      onPressed: () async {
+        try {
+          final pdfService = PdfService();
+          await pdfService.downloadBillPdf(bill);
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Bill opened in new tab. Use browser print (Ctrl+P) to print or save as PDF.',
                 ),
+                backgroundColor: Colors.green,
+                duration: Duration(seconds: 4),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ElevatedButton.icon(
-            onPressed: () async {
-              try {
-                final pdfService = PdfService();
-                await pdfService.downloadBillPdf(bill);
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                          'Bill opened in new tab. Use browser print (Ctrl+P) to print or save as PDF.'),
-                      backgroundColor: Colors.green,
-                      duration: Duration(seconds: 4),
-                    ),
-                  );
-                }
-              } catch (e) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Error opening bill: $e'),
-                      backgroundColor: Colors.red,
-                    ),
-                  );
-                }
-              }
-            },
-            icon: const Icon(Icons.print, size: 20),
-            label: const Text('Print / Download Bill',
-                style: TextStyle(fontSize: 16)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green[700],
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
-              elevation: 2,
-            ),
-          ),
-        ],
-      ),
+            );
+          }
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Error opening bill: $e'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        }
+      },
+      icon: const Icon(Icons.print_outlined, size: 20),
+      label: const Text('Print / Download Bill'),
     );
   }
 }

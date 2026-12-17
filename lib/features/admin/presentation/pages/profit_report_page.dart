@@ -1,9 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
+import 'package:f2c/features/customer/models/order_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
-import 'package:f2c/features/customer/models/order_model.dart';
-import 'package:f2c/features/admin/models/operational_schedule_model.dart';
 
 class ProfitReportPage extends ConsumerStatefulWidget {
   const ProfitReportPage({super.key});
@@ -118,59 +118,66 @@ class _ProfitReportPageState extends ConsumerState<ProfitReportPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        title: const Text('Profit Report'),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loadProfitData,
-          ),
-          IconButton(
-            icon: const Icon(Icons.download),
-            onPressed: _exportToCSV,
-            tooltip: 'Export to CSV',
-          ),
-        ],
-      ),
-      body: Column(
+    return AppPage(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildFiltersRow(),
-          _buildSummaryCards(),
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _buildProfitTable(),
+          AppPageHeader(
+            title: 'Profit Report',
+            subtitle: 'Revenue, cost and margin per schedule delivery',
+            actions: [
+              OutlinedButton.icon(
+                onPressed: _loadProfitData,
+                icon: const Icon(Icons.refresh, size: 18),
+                label: const Text('Refresh'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _exportToCSV,
+                icon: const Icon(Icons.download_outlined, size: 18),
+                label: const Text('Export to CSV'),
+              ),
+            ],
           ),
+          SizedBox(height: context.sectionGap),
+          _buildFiltersRow(),
+          SizedBox(height: context.sectionGap),
+          if (_profitData.isNotEmpty) ...[
+            _buildSummaryCards(),
+            SizedBox(height: context.sectionGap),
+          ],
+          if (_isLoading)
+            const AppSurface(
+              child: AppLoadingState(message: 'Generating report…'),
+            )
+          else
+            _buildProfitTable(),
         ],
       ),
     );
   }
 
   Widget _buildFiltersRow() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      color: Colors.white,
+    final dateFilter = Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        border: Border.all(color: AppColors.border),
+        borderRadius: AppRadius.mdAll,
+        color: AppColors.surface,
+      ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              border: Border.all(color: Colors.grey[300]!),
-              borderRadius: BorderRadius.circular(6),
-              color: Colors.grey[50],
-            ),
+          const Icon(Icons.date_range_outlined, size: 18, color: AppColors.textTertiary),
+          const SizedBox(width: AppSpacing.sm),
+          DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               value: _selectedDateFilter(),
               underline: const SizedBox(),
               isDense: true,
-              style: const TextStyle(fontSize: 13),
+              style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
               items: ['This Week', 'This Month', 'This Quarter', 'This Year', 'Custom'].map((filter) {
-                return DropdownMenuItem(value: filter, child: Text(filter, style: const TextStyle(fontSize: 13)));
+                return DropdownMenuItem(value: filter, child: Text(filter));
               }).toList(),
               onChanged: (value) {
                 if (value == 'Custom') {
@@ -181,35 +188,36 @@ class _ProfitReportPageState extends ConsumerState<ProfitReportPage> {
               },
             ),
           ),
-          const SizedBox(width: 12),
-          if (_startDate != null && _endDate != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                border: Border.all(color: const Color(0xFF2196F3)),
-                borderRadius: BorderRadius.circular(6),
-                color: const Color(0xFF2196F3).withOpacity(0.05),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.date_range, size: 16, color: Color(0xFF2196F3)),
-                  const SizedBox(width: 6),
-                  Text(
+        ],
+      ),
+    );
+
+    return AppSurface(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      // Date filters on the left, the report action on the right.
+      child: AppToolbar(
+        breakpoint: 640,
+        searchMaxWidth: 560,
+        search: Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            dateFilter,
+            if (_startDate != null && _endDate != null)
+              AppStatusBadge(
+                label:
                     '${DateFormat('dd MMM').format(_startDate!)} - ${DateFormat('dd MMM yyyy').format(_endDate!)}',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF2196F3)),
-                  ),
-                ],
+                tone: AppTone.info,
+                icon: Icons.event_outlined,
               ),
-            ),
-          const Spacer(),
+          ],
+        ),
+        trailing: [
           ElevatedButton.icon(
             onPressed: _loadProfitData,
-            icon: const Icon(Icons.search, size: 16),
+            icon: const Icon(Icons.search, size: 18),
             label: const Text('Generate Report'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2196F3),
-              foregroundColor: Colors.white,
-            ),
           ),
         ],
       ),
@@ -236,206 +244,134 @@ class _ProfitReportPageState extends ConsumerState<ProfitReportPage> {
     final totalOrders = _profitData.fold(0, (sum, data) => sum + data.orderCount);
     final profitMargin = totalRevenue > 0 ? (totalProfit / totalRevenue * 100) : 0.0;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      color: Colors.white,
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildSummaryCard('Total Revenue', '₹${totalRevenue.toStringAsFixed(2)}', Icons.trending_up, Colors.green),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _buildSummaryCard('Total Cost', '₹${totalCost.toStringAsFixed(2)}', Icons.trending_down, Colors.red),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _buildSummaryCard('Total Profit', '₹${totalProfit.toStringAsFixed(2)}', Icons.account_balance_wallet, Colors.blue),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _buildSummaryCard('Profit Margin', '${profitMargin.toStringAsFixed(1)}%', Icons.percent, Colors.purple),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _buildSummaryCard('Total Orders', totalOrders.toString(), Icons.receipt_long, Colors.orange),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSummaryCard(String title, String value, IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.2)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(height: 8),
-          Text(
-            title,
-            style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-        ],
-      ),
+    return AppStatGrid(
+      minTileWidth: 190,
+      children: [
+        AppStatCard(
+          label: 'Total Revenue',
+          value: '₹${totalRevenue.toStringAsFixed(2)}',
+          icon: Icons.trending_up,
+          color: Colors.green,
+        ),
+        AppStatCard(
+          label: 'Total Cost',
+          value: '₹${totalCost.toStringAsFixed(2)}',
+          icon: Icons.trending_down,
+          color: Colors.red,
+        ),
+        AppStatCard(
+          label: 'Total Profit',
+          value: '₹${totalProfit.toStringAsFixed(2)}',
+          icon: Icons.account_balance_wallet_outlined,
+          color: Colors.blue,
+        ),
+        AppStatCard(
+          label: 'Profit Margin',
+          value: '${profitMargin.toStringAsFixed(1)}%',
+          icon: Icons.percent,
+          color: Colors.purple,
+        ),
+        AppStatCard(
+          label: 'Total Orders',
+          value: totalOrders.toString(),
+          icon: Icons.receipt_long_outlined,
+          color: Colors.orange,
+        ),
+      ],
     );
   }
 
   Widget _buildProfitTable() {
     if (_profitData.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.account_balance_wallet_outlined, size: 100, color: Colors.grey[300]),
-            const SizedBox(height: 16),
-            Text(
-              'No profit data available',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Colors.grey[700]),
-            ),
-          ],
+      return const AppSurface(
+        child: AppEmptyState(
+          icon: Icons.account_balance_wallet_outlined,
+          title: 'No profit data available',
+          message: 'Pick a different date range and generate the report again.',
         ),
       );
     }
 
-    return Container(
-      margin: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          _buildTableHeader(),
-          Expanded(
-            child: ListView.builder(
-              itemCount: _profitData.length,
-              itemBuilder: (context, index) {
-                return _buildProfitRow(_profitData[index]);
-              },
+    const numberStyle = TextStyle(fontSize: 13.5, color: AppColors.textPrimary);
+
+    return AppDataTable<ProfitData>(
+      items: _profitData,
+      shrinkWrap: true,
+      minTableWidth: 820,
+      columns: [
+        AppTableColumn(
+          label: 'Schedule',
+          flex: 2,
+          cellBuilder: (context, data) => Text(
+            data.scheduleName,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTableHeader() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.grey[50],
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(8),
-          topRight: Radius.circular(8),
         ),
-      ),
-      child: const Row(
-        children: [
-          Expanded(flex: 2, child: _HeaderCell('Schedule')),
-          Expanded(flex: 1, child: _HeaderCell('Delivery Date')),
-          Expanded(flex: 1, child: _HeaderCell('Orders')),
-          Expanded(flex: 1, child: _HeaderCell('Revenue (₹)')),
-          Expanded(flex: 1, child: _HeaderCell('Cost (₹)')),
-          Expanded(flex: 1, child: _HeaderCell('Profit (₹)')),
-          Expanded(flex: 1, child: _HeaderCell('Margin %')),
-        ],
-      ),
+        AppTableColumn(
+          label: 'Delivery Date',
+          cellBuilder: (context, data) => Text(
+            DateFormat('dd MMM yyyy').format(data.deliveryDate),
+            style: numberStyle,
+          ),
+        ),
+        AppTableColumn(
+          label: 'Orders',
+          alignment: Alignment.centerRight,
+          cellBuilder: (context, data) => Text(
+            data.orderCount.toString(),
+            style: numberStyle,
+          ),
+        ),
+        AppTableColumn(
+          label: 'Revenue (₹)',
+          alignment: Alignment.centerRight,
+          cellBuilder: (context, data) => Text(
+            '₹${data.revenue.toStringAsFixed(2)}',
+            style: numberStyle.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+        AppTableColumn(
+          label: 'Cost (₹)',
+          alignment: Alignment.centerRight,
+          cellBuilder: (context, data) => Text(
+            '₹${data.cost.toStringAsFixed(2)}',
+            style: numberStyle.copyWith(color: AppColors.error),
+          ),
+        ),
+        AppTableColumn(
+          label: 'Profit (₹)',
+          alignment: Alignment.centerRight,
+          cellBuilder: (context, data) => Text(
+            '₹${data.profit.toStringAsFixed(2)}',
+            style: numberStyle.copyWith(
+              fontWeight: FontWeight.w700,
+              color: data.profit >= 0 ? AppColors.success : AppColors.error,
+            ),
+          ),
+        ),
+        AppTableColumn(
+          label: 'Margin %',
+          alignment: Alignment.centerRight,
+          cellBuilder: (context, data) => _buildMarginBadge(data),
+        ),
+      ],
     );
   }
 
-  Widget _buildProfitRow(ProfitData data) {
+  Widget _buildMarginBadge(ProfitData data) {
     final margin = data.revenue > 0 ? (data.profit / data.revenue * 100) : 0.0;
     final marginColor = margin >= 20 ? Colors.green : margin >= 10 ? Colors.orange : Colors.red;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Colors.grey[200]!)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 2,
-            child: Text(
-              data.scheduleName,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-            ),
-          ),
-          Expanded(
-            flex: 1,
-            child: Text(
-              DateFormat('dd MMM yyyy').format(data.deliveryDate),
-              style: const TextStyle(fontSize: 13),
-            ),
-          ),
-          Expanded(
-            flex: 1,
-            child: Text(
-              data.orderCount.toString(),
-              style: const TextStyle(fontSize: 13),
-            ),
-          ),
-          Expanded(
-            flex: 1,
-            child: Text(
-              '₹${data.revenue.toStringAsFixed(2)}',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-            ),
-          ),
-          Expanded(
-            flex: 1,
-            child: Text(
-              '₹${data.cost.toStringAsFixed(2)}',
-              style: const TextStyle(fontSize: 13, color: Colors.red),
-            ),
-          ),
-          Expanded(
-            flex: 1,
-            child: Text(
-              '₹${data.profit.toStringAsFixed(2)}',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: data.profit >= 0 ? Colors.green : Colors.red,
-              ),
-            ),
-          ),
-          Expanded(
-            flex: 1,
-            child: Text(
-              '${margin.toStringAsFixed(1)}%',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: marginColor,
-              ),
-            ),
-          ),
-        ],
-      ),
+    return AppStatusBadge.fromColor(
+      label: '${margin.toStringAsFixed(1)}%',
+      color: marginColor,
+      dot: false,
     );
   }
 
@@ -487,24 +423,6 @@ class _ProfitReportPageState extends ConsumerState<ProfitReportPage> {
     print('CSV Export:\n${csvBuffer.toString()}');
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('CSV export ready (check console for now)')),
-    );
-  }
-}
-
-class _HeaderCell extends StatelessWidget {
-  final String title;
-
-  const _HeaderCell(this.title);
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: const TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        color: Colors.black87,
-      ),
     );
   }
 }

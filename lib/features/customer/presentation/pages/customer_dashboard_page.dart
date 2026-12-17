@@ -5,7 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart';
 import 'package:f2c/core/constants/app_constants.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
+import 'package:f2c/core/widgets/f2c_logo.dart';
 import 'package:f2c/features/authentication/providers/auth_providers.dart';
+import 'package:f2c/features/admin/models/customer_model.dart';
 import 'package:f2c/features/customer/models/cart_item_model.dart';
 import 'package:f2c/features/customer/providers/customer_providers.dart';
 import 'package:f2c/features/customer/providers/schedule_cart_provider.dart';
@@ -28,6 +31,7 @@ class _CustomerDashboardPageState extends ConsumerState<CustomerDashboardPage> {
   String _searchQuery = '';
   final ScrollController _scrollController = ScrollController();
   bool _showAppBarShadow = false;
+  final GlobalKey _searchFieldKey = GlobalKey();
 
   @override
   void initState() {
@@ -416,39 +420,6 @@ class _CustomerDashboardPageState extends ConsumerState<CustomerDashboardPage> {
     );
   }
 
-  void _showMobileCartOld() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.9,
-        minChildSize: 0.5,
-        maxChildSize: 0.95,
-        builder: (context, scrollController) => Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            children: [
-              Container(
-                margin: const EdgeInsets.symmetric(vertical: 12),
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Expanded(child: _buildCartSummary(scrollController)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   void _showProductDescription(ProductModel product) {
     showDialog(
       context: context,
@@ -492,6 +463,22 @@ class _CustomerDashboardPageState extends ConsumerState<CustomerDashboardPage> {
     );
   }
 
+  /// Widest the storefront grows on large monitors.
+  static const double _maxContentWidth = 1440;
+
+  /// Width of the sticky cart summary shown on desktop.
+  static const double _cartPanelWidth = 340;
+
+  /// Screen width from which the top bar shows the inline search,
+  /// delivery location and labelled actions.
+  static const double _wideTopBarMinWidth = 900;
+
+  double _horizontalPadding(double width) {
+    if (width < 600) return 16;
+    if (width < ResponsiveBreakpoints.desktopMin) return 24;
+    return 32;
+  }
+
   @override
   Widget build(BuildContext context) {
     final customerAsync = ref.watch(currentCustomerProvider);
@@ -500,7 +487,7 @@ class _CustomerDashboardPageState extends ConsumerState<CustomerDashboardPage> {
     final cartCount = ref.watch(cartCountProvider);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       body: customerAsync.when(
         data: (customer) {
           if (customer == null) {
@@ -512,467 +499,80 @@ class _CustomerDashboardPageState extends ConsumerState<CustomerDashboardPage> {
           return LayoutBuilder(
             builder: (context, constraints) {
               final isMobile = _isMobile(constraints.maxWidth);
+              final showCartPanel =
+                  constraints.maxWidth >= ResponsiveBreakpoints.desktopMin;
 
-              return Stack(
-                children: [
-                  CustomScrollView(
-                    controller: _scrollController,
-                    slivers: [
-                      // Modern App Bar with Hero Section
-                      SliverAppBar(
-                        expandedHeight: isMobile
-                            ? 260
-                            : constraints.maxWidth < 900
-                                ? 300
-                                : 340,
-                        floating: false,
-                        pinned: true,
-                        elevation: _showAppBarShadow ? 4 : 0,
-                        backgroundColor: Colors.white,
-                        flexibleSpace: FlexibleSpaceBar(
-                          background: Stack(
-                            children: [
-                              // Background color
-                              Positioned.fill(
-                                child: Container(
-                                  color: const Color(0xFFF5F5DC),
-                                ),
-                              ),
-                              // Background image - use fitWidth to show full image without cropping
-                              Positioned(
-                                top: 0,
-                                left: 0,
-                                right: 0,
-                                child: Image.asset(
-                                  'assets/images/f2c_hero_desktop.png',
-                                  fit: BoxFit.fitWidth,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    // Fallback to gradient if image fails to load
-                                    return Container(
-                                      height: 300,
-                                      decoration: const BoxDecoration(
-                                        gradient: LinearGradient(
-                                          begin: Alignment.topLeft,
-                                          end: Alignment.bottomRight,
-                                          colors: [
-                                            Color(0xFFF5F5DC),
-                                            Color(0xFFE8F5E9),
-                                          ],
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                              // Top gradient overlay for better icon contrast (lighter & smaller)
-                              Positioned(
-                                top: 0,
-                                left: 0,
-                                right: 0,
-                                height: 70,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Colors.black.withOpacity(0.35),
-                                        Colors.transparent,
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              // Bottom gradient overlay for text readability (lighter & smaller)
-                              Positioned(
-                                bottom: 0,
-                                left: 0,
-                                right: 0,
-                                height: 120,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Colors.transparent,
-                                        Colors.black.withOpacity(0.55),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              // Content
-                              SafeArea(
-                                child: Padding(
-                                  padding: EdgeInsets.all(isMobile ? 16 : 24),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      // User greeting with avatar
-                                      Row(
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.all(12),
-                                            decoration: BoxDecoration(
-                                              color:
-                                                  Colors.white.withOpacity(0.2),
-                                              shape: BoxShape.circle,
-                                            ),
-                                            child: const Icon(
-                                              Icons.person,
-                                              color: Colors.white,
-                                              size: 24,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  _getGreeting(),
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.w600,
-                                                    shadows: [
-                                                      Shadow(
-                                                        offset: Offset(0, 1),
-                                                        blurRadius: 3,
-                                                        color: Colors.black45,
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                                Text(
-                                                  customer.name,
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 20,
-                                                    fontWeight: FontWeight.bold,
-                                                    shadows: [
-                                                      Shadow(
-                                                        offset: Offset(0, 1),
-                                                        blurRadius: 3,
-                                                        color: Colors.black45,
-                                                      ),
-                                                    ],
-                                                  ),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 12),
-                                      // Tagline
-                                      const Text(
-                                        'Fresh organic food, directly from our farmers\nat lower prices.',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 13,
-                                          height: 1.4,
-                                          fontWeight: FontWeight.w500,
-                                          shadows: [
-                                            Shadow(
-                                              offset: Offset(0, 1),
-                                              blurRadius: 3,
-                                              color: Colors.black45,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(height: 16),
-                                      // Delivery location
-                                      Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.location_on,
-                                            color: Colors.white,
-                                            size: 18,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                const Text(
-                                                  'Delivering to',
-                                                  style: TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w600,
-                                                    shadows: [
-                                                      Shadow(
-                                                        offset: Offset(0, 1),
-                                                        blurRadius: 3,
-                                                        color: Colors.black45,
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                                Text(
-                                                  customer.apartmentName,
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.bold,
-                                                    shadows: [
-                                                      Shadow(
-                                                        offset: Offset(0, 1),
-                                                        blurRadius: 3,
-                                                        color: Colors.black45,
-                                                      ),
-                                                    ],
-                                                  ),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          const Icon(
-                                            Icons.keyboard_arrow_down,
-                                            color: Colors.white,
-                                            size: 20,
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        actions: [
-                          // Orders button (desktop)
-                          if (!isMobile)
-                            TextButton.icon(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                      builder: (context) =>
-                                          const OrderHistoryPageNew()),
-                                );
-                              },
-                              icon: const Icon(Icons.receipt_long,
-                                  color: Colors.white, size: 20),
-                              label: const Text(
-                                'Orders',
-                                style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600),
-                              ),
-                            ),
-                          // Orders button (mobile)
-                          if (isMobile)
-                            IconButton(
-                              icon: const Icon(Icons.receipt_long,
-                                  color: Colors.white, size: 24),
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                      builder: (context) =>
-                                          const OrderHistoryPageNew()),
-                                );
-                              },
-                            ),
-                          // Cart button
-                          IconButton(
-                            icon: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                const Icon(Icons.shopping_bag_outlined,
-                                    color: Colors.white, size: 26),
-                                if (cartCount > 0)
-                                  Positioned(
-                                    right: -4,
-                                    top: -4,
-                                    child: Container(
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: const BoxDecoration(
-                                        color: Colors.red,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      constraints: const BoxConstraints(
-                                        minWidth: 18,
-                                        minHeight: 18,
-                                      ),
-                                      child: Text(
-                                        '$cartCount',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                        textAlign: TextAlign.center,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (context) => const CartPage()),
-                              );
-                            },
-                          ),
-                          // Menu button (mobile) or Logout (desktop)
-                          if (isMobile)
-                            PopupMenuButton<String>(
-                              icon: const Icon(Icons.more_vert,
-                                  color: Colors.white),
-                              onSelected: (value) {
-                                switch (value) {
-                                  case 'cart':
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                          builder: (context) =>
-                                              const CartPage()),
-                                    );
-                                    break;
-                                  case 'logout':
-                                    _handleLogout();
-                                    break;
-                                }
-                              },
-                              itemBuilder: (context) => [
-                                const PopupMenuItem(
-                                  value: 'cart',
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.shopping_bag),
-                                      SizedBox(width: 12),
-                                      Text('Cart'),
-                                    ],
-                                  ),
-                                ),
-                                const PopupMenuItem(
-                                  value: 'logout',
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.logout, color: Colors.red),
-                                      SizedBox(width: 12),
-                                      Text('Logout',
-                                          style: TextStyle(color: Colors.red)),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            )
-                          else
-                            IconButton(
-                              icon: const Icon(Icons.logout,
-                                  color: Colors.white, size: 24),
-                              onPressed: _handleLogout,
-                            ),
-                          const SizedBox(width: 8),
-                        ],
-                      ),
-
-                      // Products Content
-                      SliverToBoxAdapter(
-                        child: productsAsync.when(
-                          data: (products) =>
-                              _buildProductList(products, constraints.maxWidth),
-                          loading: () => const Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(48.0),
-                              child: CircularProgressIndicator(),
-                            ),
-                          ),
-                          error: (error, stack) => Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24.0),
-                              child: Text('Error: $error'),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+              final scrollContent = CustomScrollView(
+                controller: _scrollController,
+                slivers: [
+                  // Compact greeting strip
+                  SliverToBoxAdapter(
+                    child: _buildGreetingStrip(customer, constraints.maxWidth),
                   ),
 
-                  // Floating Cart Button (Mobile)
-                  if (isMobile && cartCount > 0)
-                    Positioned(
-                      bottom: 16,
-                      left: 16,
-                      right: 16,
-                      child: Material(
-                        elevation: 8,
-                        borderRadius: BorderRadius.circular(16),
-                        child: InkWell(
-                          onTap: _showMobileCart,
-                          borderRadius: BorderRadius.circular(16),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 20, vertical: 16),
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFF00C853), Color(0xFF00E676)],
-                              ),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withOpacity(0.2),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    '$cartCount',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                const Expanded(
-                                  child: Text(
-                                    'View Cart',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  '₹${ref.read(cartTotalProvider).toStringAsFixed(0)}',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                const Icon(Icons.arrow_forward,
-                                    color: Colors.white, size: 20),
-                              ],
-                            ),
-                          ),
+                  // Products Content
+                  SliverToBoxAdapter(
+                    child: productsAsync.when(
+                      data: (products) =>
+                          _buildProductList(products, constraints.maxWidth),
+                      loading: () => const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(48.0),
+                          child: CircularProgressIndicator(),
+                        ),
+                      ),
+                      error: (error, stack) => Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24.0),
+                          child: Text('Error: $error'),
                         ),
                       ),
                     ),
+                  ),
+                ],
+              );
+
+              return Column(
+                children: [
+                  _buildTopBar(customer, cartCount, constraints.maxWidth),
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                maxWidth: _maxContentWidth,
+                              ),
+                              child: showCartPanel
+                                  ? Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(child: scrollContent),
+                                        _buildCartPanel(cartCount),
+                                      ],
+                                    )
+                                  : scrollContent,
+                            ),
+                          ),
+                        ),
+
+                        // Bottom cart bar (Mobile)
+                        if (isMobile && cartCount > 0)
+                          Positioned(
+                            bottom: 16,
+                            left: 16,
+                            right: 16,
+                            child: SafeArea(
+                              top: false,
+                              child: _buildMobileCartBar(cartCount),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ],
               );
             },
@@ -984,10 +584,711 @@ class _CustomerDashboardPageState extends ConsumerState<CustomerDashboardPage> {
     );
   }
 
+  Widget _buildTopBar(CustomerModel customer, int cartCount, double width) {
+    final isWide = width >= _wideTopBarMinWidth;
+    final isPhone = _isMobile(width);
+    final showLabels = width >= ResponsiveBreakpoints.desktopMin;
+    final padding = _horizontalPadding(width);
+
+    final logo = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ClipRRect(
+          borderRadius: AppRadius.mdAll,
+          child: Container(
+            width: 36,
+            height: 36,
+            color: AppColors.primarySubtle,
+            child: const F2CLogo(size: 36, fit: BoxFit.cover),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm + 2),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'F2C',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primary,
+                height: 1.1,
+                letterSpacing: 0.3,
+              ),
+            ),
+            if (!isPhone)
+              const Text(
+                'Farm2Community',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textTertiary,
+                  height: 1.2,
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+
+    final deliveryLocation = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 220),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.location_on_outlined,
+            color: AppColors.primary,
+            size: 20,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Delivering to',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textTertiary,
+                  ),
+                ),
+                Text(
+                  customer.apartmentName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final ordersButton = showLabels
+        ? TextButton.icon(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (context) => const OrderHistoryPageNew()),
+              );
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.textSecondary,
+            ),
+            icon: const Icon(Icons.receipt_long_outlined, size: 20),
+            label: const Text('Orders'),
+          )
+        : IconButton(
+            tooltip: 'Orders',
+            icon: const Icon(Icons.receipt_long_outlined),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (context) => const OrderHistoryPageNew()),
+              );
+            },
+          );
+
+    final cartButton = IconButton(
+      tooltip: 'Cart',
+      icon: Badge(
+        isLabelVisible: cartCount > 0,
+        label: Text('$cartCount'),
+        child: const Icon(Icons.shopping_bag_outlined),
+      ),
+      onPressed: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const CartPage()),
+        );
+      },
+    );
+
+    final accountMenu = PopupMenuButton<String>(
+      tooltip: 'Account',
+      position: PopupMenuPosition.under,
+      onSelected: (value) {
+        switch (value) {
+          case 'cart':
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const CartPage()),
+            );
+            break;
+          case 'logout':
+            _handleLogout();
+            break;
+        }
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem<String>(
+          enabled: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                customer.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Text(
+                customer.apartmentName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textTertiary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        const PopupMenuItem(
+          value: 'cart',
+          child: Row(
+            children: [
+              Icon(
+                Icons.shopping_bag_outlined,
+                size: 20,
+                color: AppColors.textSecondary,
+              ),
+              SizedBox(width: 12),
+              Text('Cart'),
+            ],
+          ),
+        ),
+        const PopupMenuItem(
+          value: 'logout',
+          child: Row(
+            children: [
+              Icon(Icons.logout, size: 20, color: AppColors.error),
+              SizedBox(width: 12),
+              Text('Logout', style: TextStyle(color: AppColors.error)),
+            ],
+          ),
+        ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppAvatar(name: customer.name, size: 32),
+            if (showLabels) ...[
+              const SizedBox(width: AppSpacing.sm),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 140),
+                child: Text(
+                  customer.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              const Icon(
+                Icons.expand_more,
+                size: 18,
+                color: AppColors.textTertiary,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    final search = _buildSearchField();
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: const Border(bottom: BorderSide(color: AppColors.border)),
+        boxShadow: _showAppBarShadow ? AppShadows.md : null,
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Align(
+          alignment: Alignment.topCenter,
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: padding),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    height: 64,
+                    child: Row(
+                      children: [
+                        logo,
+                        if (isWide) ...[
+                          const SizedBox(width: AppSpacing.xl),
+                          deliveryLocation,
+                          const SizedBox(width: AppSpacing.xl),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 560),
+                                child: search,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.lg),
+                        ] else
+                          const Spacer(),
+                        ordersButton,
+                        const SizedBox(width: AppSpacing.xs),
+                        cartButton,
+                        const SizedBox(width: AppSpacing.xs),
+                        accountMenu,
+                      ],
+                    ),
+                  ),
+                  if (!isWide)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                      child: search,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchField() {
+    return TextField(
+      key: _searchFieldKey,
+      onChanged: (value) {
+        setState(() {
+          _searchQuery = value.toLowerCase();
+        });
+      },
+      decoration: InputDecoration(
+        hintText: 'Search products...',
+        prefixIcon: const Icon(Icons.search, size: 20),
+        suffixIcon: _searchQuery.isNotEmpty
+            ? IconButton(
+                tooltip: 'Clear',
+                icon: const Icon(Icons.clear, size: 18),
+                onPressed: () {
+                  setState(() {
+                    _searchQuery = '';
+                  });
+                },
+              )
+            : null,
+        filled: true,
+        fillColor: AppColors.surfaceMuted,
+        isDense: true,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      ),
+    );
+  }
+
+  Widget _buildGreetingStrip(CustomerModel customer, double width) {
+    final padding = _horizontalPadding(width);
+    final isPhone = _isMobile(width);
+    final showLocation = width < _wideTopBarMinWidth;
+    final theme = Theme.of(context);
+
+    final greeting = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          _getGreeting(),
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: AppColors.primaryHover,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          customer.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: (isPhone
+                  ? theme.textTheme.titleLarge
+                  : theme.textTheme.headlineSmall)
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          'Fresh organic food, directly from our farmers at lower prices.',
+          style: theme.textTheme.bodyMedium,
+        ),
+        if (showLocation) ...[
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(color: AppColors.primarySoft),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.location_on_outlined,
+                  size: 16,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 4),
+                const Text(
+                  'Delivering to ',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textTertiary,
+                  ),
+                ),
+                Flexible(
+                  child: Text(
+                    customer.apartmentName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(padding, padding, padding, 0),
+      child: Container(
+        padding: EdgeInsets.all(isPhone ? 16 : 24),
+        decoration: BoxDecoration(
+          color: AppColors.primarySubtle,
+          borderRadius: AppRadius.xlAll,
+          border: Border.all(color: AppColors.primarySoft),
+        ),
+        child: Row(
+          children: [
+            Expanded(child: greeting),
+            if (!isPhone) ...[
+              const SizedBox(width: AppSpacing.lg),
+              Wrap(
+                direction: Axis.vertical,
+                spacing: AppSpacing.sm,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                children: [
+                  _buildTrustPill(Icons.eco_outlined, '100% Organic'),
+                  _buildTrustPill(Icons.agriculture_outlined, 'Farm Fresh'),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTrustPill(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: AppColors.primarySoft),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: AppColors.primary),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.primaryHover,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobileCartBar(int cartCount) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: AppRadius.lgAll,
+        boxShadow: AppShadows.md,
+      ),
+      child: Material(
+        color: AppColors.primary,
+        borderRadius: AppRadius.lgAll,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _showMobileCart,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                Container(
+                  constraints: const BoxConstraints(minWidth: 32),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: AppRadius.smAll,
+                  ),
+                  child: Text(
+                    '$cartCount',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'View Cart',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Text(
+                  '₹${ref.read(cartTotalProvider).toStringAsFixed(2)}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.arrow_forward, color: Colors.white, size: 20),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Desktop: sticky cart summary to the right of the schedules.
+  Widget _buildCartPanel(int cartCount) {
+    final carts = ref.watch(scheduleCartsProvider).values.toList()
+      ..sort((a, b) => a.cutoffDateTime.compareTo(b.cutoffDateTime));
+    final cartTotal = ref.watch(cartTotalProvider);
+    final theme = Theme.of(context);
+
+    return SizedBox(
+      width: _cartPanelWidth,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 32, 32, 32),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: AppSurface(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.shopping_bag_outlined,
+                        size: 20,
+                        color: AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'Your Cart',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                      if (cartCount > 0)
+                        AppStatusBadge(
+                          label:
+                              '$cartCount item${cartCount > 1 ? 's' : ''}',
+                          tone: AppTone.primary,
+                          dot: false,
+                        ),
+                    ],
+                  ),
+                ),
+                const Divider(),
+                if (cartCount == 0)
+                  const AppEmptyState(
+                    compact: true,
+                    icon: Icons.shopping_cart_outlined,
+                    title: 'Your cart is empty',
+                    message: 'Add items to get started',
+                  )
+                else ...[
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.all(16),
+                      itemCount: carts.length,
+                      separatorBuilder: (context, index) => const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: Divider(),
+                      ),
+                      itemBuilder: (context, index) {
+                        final cart = carts[index];
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              cart.scheduleName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Delivery: ${DateFormat('EEE, dd MMM').format(cart.deliveryDate)}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textTertiary,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            for (final item in cart.items.values)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${item.productName} × ${item.formattedQuantity}',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    Text(
+                                      '₹${item.totalPrice.toStringAsFixed(2)}',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                  const Divider(),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Total',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '₹${cartTotal.toStringAsFixed(2)}',
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const CartPage(),
+                              ),
+                            );
+                          },
+                          icon: const Icon(
+                            Icons.shopping_cart_outlined,
+                            size: 18,
+                          ),
+                          label: const Text('View Cart'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildProductList(
       List<ProductWithSchedule> products, double screenWidth) {
     final isMobile = _isMobile(screenWidth);
     final schedulesAsync = ref.watch(activeSchedulesProvider);
+    final padding = _horizontalPadding(screenWidth);
+    final theme = Theme.of(context);
 
     return schedulesAsync.when(
       data: (schedules) {
@@ -995,213 +1296,123 @@ class _CustomerDashboardPageState extends ConsumerState<CustomerDashboardPage> {
           return const _AnimatedEmptyState();
         }
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Section Header
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                  isMobile ? 16 : 24, 0, isMobile ? 16 : 24, 16),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF00C853).withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.local_grocery_store,
-                      color: Color(0xFF00C853),
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    'Available Schedules',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black87,
-                    ),
-                  ),
-                ],
+        return Padding(
+          padding: EdgeInsets.symmetric(horizontal: padding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: AppSpacing.xl),
+
+              // Section Header
+              Text(
+                'Available Schedules',
+                style: theme.textTheme.titleLarge,
               ),
-            ),
 
-            // Search Bar
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24),
-              child: TextField(
-                onChanged: (value) {
-                  setState(() {
-                    _searchQuery = value.toLowerCase();
-                  });
-                },
-                decoration: InputDecoration(
-                  hintText: 'Search products...',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear),
-                          onPressed: () {
-                            setState(() {
-                              _searchQuery = '';
-                            });
-                          },
-                        )
-                      : null,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  filled: true,
-                  fillColor: Colors.grey[50],
-                ),
-              ),
-            ),
+              const SizedBox(height: AppSpacing.md),
 
-            const SizedBox(height: 16),
+              // Category and Farmer Filters
+              Builder(
+                builder: (context) {
+                  // Get products only from active schedules
+                  final scheduleProducts = <ProductWithSchedule>[];
+                  for (var schedule in schedules) {
+                    final productsInSchedule = schedule.products
+                        .map((sp) => products.firstWhere(
+                              (p) => p.product.id == sp.productId,
+                              orElse: () => products.first,
+                            ))
+                        .toList();
+                    scheduleProducts.addAll(productsInSchedule);
+                  }
 
-            // Category and Farmer Filters
-            Builder(
-              builder: (context) {
-                // Get products only from active schedules
-                final scheduleProducts = <ProductWithSchedule>[];
-                for (var schedule in schedules) {
-                  final productsInSchedule = schedule.products
-                      .map((sp) => products.firstWhere(
-                            (p) => p.product.id == sp.productId,
-                            orElse: () => products.first,
-                          ))
-                      .toList();
-                  scheduleProducts.addAll(productsInSchedule);
-                }
+                  // Remove duplicates
+                  final uniqueProducts = <String, ProductWithSchedule>{};
+                  for (var p in scheduleProducts) {
+                    uniqueProducts[p.product.id] = p;
+                  }
+                  final filteredProducts = uniqueProducts.values.toList();
 
-                // Remove duplicates
-                final uniqueProducts = <String, ProductWithSchedule>{};
-                for (var p in scheduleProducts) {
-                  uniqueProducts[p.product.id] = p;
-                }
-                final filteredProducts = uniqueProducts.values.toList();
-
-                return Padding(
-                  padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // Category Filter
-                      const Text(
+                      _buildFilterRow(
                         'Category',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.black87,
-                        ),
+                        [
+                          _buildCategoryChip('All'),
+                          ..._getCategories(filteredProducts).map(
+                              (category) => _buildCategoryChip(category)),
+                        ],
                       ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        height: 40,
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              _buildCategoryChip('All'),
-                              ..._getCategories(filteredProducts).map(
-                                  (category) => _buildCategoryChip(category)),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpacing.sm),
 
                       // Farmer Filter
-                      const Text(
+                      _buildFilterRow(
                         'Farmer',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.black87,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        height: 40,
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              _buildFarmerChip(null, 'All Farmers'),
-                              ..._getFarmers(filteredProducts).map((farmer) =>
-                                  _buildFarmerChip(
-                                      farmer['id']!, farmer['name']!)),
-                            ],
-                          ),
-                        ),
+                        [
+                          _buildFarmerChip(null, 'All Farmers'),
+                          ..._getFarmers(filteredProducts).map((farmer) =>
+                              _buildFarmerChip(
+                                  farmer['id']!, farmer['name']!)),
+                        ],
                       ),
                     ],
-                  ),
-                );
-              },
-            ),
+                  );
+                },
+              ),
 
-            const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
 
-            // Schedule Accordions
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24),
-              child: ListView.separated(
+              // Schedule sections
+              ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: schedules.length,
                 separatorBuilder: (context, index) =>
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.lg),
                 itemBuilder: (context, index) {
                   return _buildScheduleAccordion(
                       schedules[index], products, isMobile);
                 },
               ),
-            ),
 
-            // Footer with version
-            const SizedBox(height: 32),
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  children: [
-                    const Divider(),
-                    const SizedBox(height: 16),
-                    Text(
-                      'F2C - Farm2Community',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.grey[700],
-                      ),
+              // Footer with version
+              const SizedBox(height: AppSpacing.xxl),
+              const Divider(),
+              const SizedBox(height: AppSpacing.lg),
+              const Column(
+                children: [
+                  Text(
+                    'F2C - Farm2Community',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Version 1.0.0',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey[500],
-                      ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Version 1.0.0',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textTertiary,
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '© 2024 F2C. All rights reserved.',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.grey[400],
-                      ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    '© 2024 F2C. All rights reserved.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textMuted,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ),
 
-            SizedBox(height: isMobile ? 100 : 48),
-          ],
+              SizedBox(height: isMobile ? 100 : 48),
+            ],
+          ),
         );
       },
       loading: () => const Center(
@@ -1216,6 +1427,59 @@ class _CustomerDashboardPageState extends ConsumerState<CustomerDashboardPage> {
           child: Text('Error: $error'),
         ),
       ),
+    );
+  }
+
+  Widget _buildFilterRow(String label, List<Widget> chips) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 72,
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textTertiary,
+            ),
+          ),
+        ),
+        Expanded(
+          // Mouse-draggable with scroll arrows on desktop; a plain
+          // horizontal scroll view can't be scrolled with a mouse on web.
+          child: AppHorizontalScroller(
+            spacing: 0, // each chip already carries its own right padding
+            children: chips,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildScheduleMeta(
+    IconData icon,
+    String text, {
+    Color color = AppColors.textSecondary,
+    FontWeight weight = FontWeight.w500,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: color),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            text,
+            overflow: TextOverflow.ellipsis,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 12.5,
+              color: color,
+              fontWeight: weight,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1267,295 +1531,193 @@ class _CustomerDashboardPageState extends ConsumerState<CustomerDashboardPage> {
             .compareTo(b.product.displayName.toLowerCase()),
       );
 
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: isPastCutoff ? Colors.red.shade300 : Colors.grey.shade200,
-          width: isPastCutoff ? 2 : 1,
+    final theme = Theme.of(context);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(
+          color: isPastCutoff
+              ? AppColors.error.withValues(alpha: 0.4)
+              : AppColors.border,
         ),
+        boxShadow: AppShadows.sm,
       ),
-      child: ExpansionTile(
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: isPastCutoff
-                    ? Colors.red.shade50
-                    : const Color(0xFF00C853).withOpacity(0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(
-                isPastCutoff ? Icons.lock_clock : Icons.calendar_today,
-                color: isPastCutoff ? Colors.red : const Color(0xFF00C853),
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          schedule.scheduleName,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ),
-                      if (isPastCutoff)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.red.shade100,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.red.shade300),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.lock,
-                                  size: 12, color: Colors.red.shade700),
-                              const SizedBox(width: 4),
-                              Text(
-                                'CUTOFF PASSED',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.red.shade700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      if (!isPastCutoff)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.timer,
-                                size: 14, color: Colors.green[700]),
-                            const SizedBox(width: 4),
-                            Text(
-                              timeRemaining,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.green[700],
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.shopping_bag,
-                            size: 14,
-                            color: isPastCutoff
-                                ? Colors.red[700]
-                                : Colors.orange[700],
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              'Order by: ${DateFormat('EEE, dd MMM').format(_getLastOrderingDate(schedule))} at ${schedule.endTime}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: isPastCutoff
-                                    ? Colors.red[700]
-                                    : Colors.orange[700],
-                                fontWeight: FontWeight.w600,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                              maxLines: 1,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.access_time,
-                              size: 14, color: Colors.grey[600]),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${schedule.startTime} - ${schedule.endTime}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey[600],
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.location_on,
-                              size: 14, color: Colors.grey[600]),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              schedule.hubName,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey[600],
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                              maxLines: 1,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.blue[50],
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '${filteredProducts.length} items',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.blue[700],
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        data: theme.copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          initiallyExpanded: !isPastCutoff,
+          tilePadding: EdgeInsets.symmetric(
+            horizontal: isMobile ? 12 : 20,
+            vertical: 6,
+          ),
+          childrenPadding: EdgeInsets.zero,
+          title: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: isPastCutoff
+                      ? AppColors.errorSoft
+                      : AppColors.primarySoft,
+                  borderRadius: AppRadius.mdAll,
+                ),
+                child: Icon(
+                  isPastCutoff ? Icons.lock_clock : Icons.calendar_today_outlined,
+                  color: isPastCutoff ? AppColors.error : AppColors.primary,
+                  size: 20,
                 ),
               ),
-            ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          schedule.scheduleName,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        if (isPastCutoff)
+                          const AppStatusBadge(
+                            label: 'CUTOFF PASSED',
+                            tone: AppTone.error,
+                            icon: Icons.lock,
+                          ),
+                        AppStatusBadge(
+                          label: '${filteredProducts.length} items',
+                          tone: AppTone.neutral,
+                          dot: false,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: AppSpacing.lg,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _buildScheduleMeta(
+                          Icons.local_shipping_outlined,
+                          'Delivery: ${_getDeliveryDateDisplay(schedule)}',
+                          color: AppColors.textPrimary,
+                        ),
+                        if (schedule.deliveryStartTime != null &&
+                            schedule.deliveryEndTime != null)
+                          _buildScheduleMeta(
+                            Icons.access_time,
+                            '${schedule.deliveryStartTime} - ${schedule.deliveryEndTime}',
+                          )
+                        else
+                          _buildScheduleMeta(
+                            Icons.access_time,
+                            '${schedule.startTime} - ${schedule.endTime}',
+                          ),
+                        _buildScheduleMeta(
+                          Icons.shopping_bag_outlined,
+                          'Order by: ${DateFormat('EEE, dd MMM').format(_getLastOrderingDate(schedule))} at ${schedule.endTime}',
+                          color: isPastCutoff
+                              ? AppColors.error
+                              : AppColors.warning,
+                          weight: FontWeight.w600,
+                        ),
+                        if (!isPastCutoff)
+                          AppStatusBadge(
+                            label: timeRemaining,
+                            tone: AppTone.success,
+                            icon: Icons.timer_outlined,
+                          ),
+                        _buildScheduleMeta(
+                          Icons.location_on_outlined,
+                          schedule.hubName,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          children: [
+            const Divider(),
+            if (filteredProducts.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24.0),
+                child: Center(
+                  child: Text(
+                    'No products available',
+                    style: TextStyle(color: AppColors.textTertiary),
+                  ),
+                ),
+              )
+            else
+              Padding(
+                padding: EdgeInsets.all(isMobile ? 12 : 20),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Phones: compact list tiles. Wider: a product grid.
+                    if (constraints.maxWidth < 600) {
+                      return ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: filteredProducts.length,
+                        separatorBuilder: (context, index) =>
+                            const Divider(height: 16),
+                        itemBuilder: (context, index) {
+                          return _buildScheduleProductItem(
+                              filteredProducts[index], schedule, true);
+                        },
+                      );
+                    }
+
+                    const spacing = AppSpacing.lg;
+                    final columns = _getCrossAxisCount(constraints.maxWidth);
+                    final cellWidth =
+                        (constraints.maxWidth - spacing * (columns - 1)) /
+                            columns;
+                    final imageHeight = cellWidth * 0.72;
+
+                    return GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: filteredProducts.length,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        crossAxisSpacing: spacing,
+                        mainAxisSpacing: spacing,
+                        mainAxisExtent: imageHeight + 172,
+                      ),
+                      itemBuilder: (context, index) {
+                        return _buildScheduleProductItem(
+                          filteredProducts[index],
+                          schedule,
+                          false,
+                          imageHeight: imageHeight,
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
           ],
         ),
-        children: [
-          // Delivery Information
-          Container(
-            padding: const EdgeInsets.all(16.0),
-            decoration: BoxDecoration(
-              color: Colors.green[50],
-              border: Border(
-                bottom: BorderSide(color: Colors.grey[200]!),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.local_shipping,
-                        size: 16, color: Colors.green[700]),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Delivery Information',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                        color: Colors.green[700],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(Icons.calendar_today,
-                        size: 14, color: Colors.grey[600]),
-                    const SizedBox(width: 4),
-                    Text(
-                      _getDeliveryDateDisplay(schedule),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey[700],
-                      ),
-                    ),
-                  ],
-                ),
-                if (schedule.deliveryStartTime != null &&
-                    schedule.deliveryEndTime != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Row(
-                      children: [
-                        Icon(Icons.access_time,
-                            size: 14, color: Colors.grey[600]),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${schedule.deliveryStartTime} - ${schedule.deliveryEndTime}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey[700],
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Row(
-                      children: [
-                        Icon(Icons.access_time,
-                            size: 14, color: Colors.grey[600]),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${schedule.startTime} - ${schedule.endTime}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey[700],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (filteredProducts.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(24.0),
-              child: Center(
-                child: Text(
-                  'No products available',
-                  style: TextStyle(color: Colors.grey),
-                ),
-              ),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: filteredProducts.length,
-                separatorBuilder: (context, index) => const Divider(height: 16),
-                itemBuilder: (context, index) {
-                  return _buildScheduleProductItem(
-                      filteredProducts[index], schedule, isMobile);
-                },
-              ),
-            ),
-        ],
       ),
     );
   }
 
+  /// Renders one product either as a compact list tile ([isMobile]) or as
+  /// a grid card.
   Widget _buildScheduleProductItem(ProductWithSchedule productWithSchedule,
-      OperationalScheduleModel schedule, bool isMobile) {
+      OperationalScheduleModel schedule, bool isMobile,
+      {double imageHeight = 150}) {
     final product = productWithSchedule.product;
     final scheduleProduct =
         schedule.products.firstWhere((sp) => sp.productId == product.id);
@@ -1570,197 +1732,308 @@ class _CustomerDashboardPageState extends ConsumerState<CustomerDashboardPage> {
         cartItem?.quantityIncrement ?? _getQuantityIncrement(product.unit);
     final isPastCutoff = _isPastCutoff(schedule);
 
-    return Row(
-      children: [
-        // Product Image
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            width: isMobile ? 60 : 80,
-            height: isMobile ? 60 : 80,
-            color: Colors.grey[100],
-            child: CachedNetworkImage(
-              imageUrl: product.imageUrl,
-              fit: BoxFit.cover,
-              memCacheWidth: isMobile ? 120 : 160, // 2x for retina displays
-              memCacheHeight: isMobile ? 120 : 160,
-              maxWidthDiskCache: 200,
-              maxHeightDiskCache: 200,
-              placeholder: (context, url) => const Center(
-                child: CircularProgressIndicator(strokeWidth: 2),
+    void onAdd() {
+      try {
+        ref.read(scheduleCartsProvider.notifier).addItem(
+              schedule,
+              CartItemModel(
+                productId: product.id,
+                productName: product.displayName,
+                productCategory: product.category,
+                price: scheduleProduct.price,
+                quantity: quantityIncrement,
+                unit: product.unit,
+                imageUrl: product.imageUrl,
+                farmerId: scheduleProduct.farmerId,
+                farmerName: productWithSchedule.farmerName,
+                scheduleId: schedule.id,
+                scheduleName: schedule.scheduleName,
+                isDiscreteUnit: isDiscreteUnit,
+                quantityIncrement: quantityIncrement,
               ),
-              errorWidget: (context, url, error) => Icon(
-                Icons.image_not_supported,
-                color: Colors.grey[400],
+            );
+      } catch (e) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+
+    void onDecrement() {
+      try {
+        ref
+            .read(scheduleCartsProvider.notifier)
+            .decrementQuantity(schedule.id, product.id);
+      } catch (e) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+
+    void onIncrement() {
+      try {
+        ref
+            .read(scheduleCartsProvider.notifier)
+            .incrementQuantity(schedule.id, product.id);
+      } catch (e) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+
+    // Add to Cart / stepper / locked state
+    Widget action;
+    if (isPastCutoff) {
+      action = Container(
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: AppColors.errorSoft,
+          borderRadius: AppRadius.mdAll,
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.lock, size: 14, color: AppColors.error),
+            SizedBox(width: 6),
+            Text(
+              'Cutoff Passed',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.error,
               ),
             ),
-          ),
+          ],
         ),
-        const SizedBox(width: 12),
-        // Product Details
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                product.displayName,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+      );
+    } else if (!inCart) {
+      action = ElevatedButton.icon(
+        onPressed: onAdd,
+        style: ElevatedButton.styleFrom(
+          minimumSize: const Size(76, 36),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+        ),
+        icon: const Icon(Icons.add, size: 18),
+        label: const Text('Add'),
+      );
+    } else {
+      action = Container(
+        height: 36,
+        decoration: BoxDecoration(
+          color: AppColors.primary,
+          borderRadius: AppRadius.mdAll,
+        ),
+        child: Row(
+          mainAxisSize: isMobile ? MainAxisSize.min : MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            IconButton(
+              tooltip: 'Decrease',
+              icon: const Icon(Icons.remove, size: 18),
+              color: Colors.white,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              style: const ButtonStyle(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Text(
-                    '₹${scheduleProduct.price.toStringAsFixed(0)}/${product.unit}',
-                    style: const TextStyle(
-                      color: Color(0xFF00C853),
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
+              onPressed: onDecrement,
+            ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 28),
+              child: Text(
+                _formatQuantity(quantity, product.unit),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Increase',
+              icon: const Icon(Icons.add, size: 18),
+              color: Colors.white,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              style: const ButtonStyle(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: onIncrement,
+            ),
+          ],
+        ),
+      );
+    }
+
+    final price = Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '₹${scheduleProduct.price.toStringAsFixed(2)}',
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          TextSpan(
+            text: '/${product.unit}',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textTertiary,
+            ),
+          ),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+
+    final farmer = productWithSchedule.farmerName != null
+        ? Row(
+            children: [
+              const Icon(
+                Icons.agriculture_outlined,
+                size: 13,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  productWithSchedule.farmerName!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textTertiary,
                   ),
-                  if (productWithSchedule.farmerName != null) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.blue[50],
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        productWithSchedule.farmerName!,
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: Colors.blue[700],
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
+                ),
               ),
             ],
+          )
+        : null;
+
+    final name = Text(
+      product.displayName,
+      style: const TextStyle(
+        fontWeight: FontWeight.w600,
+        fontSize: 14,
+        height: 1.3,
+        color: AppColors.textPrimary,
+      ),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
+
+    Widget image(double width, double height, int cacheSize) {
+      return Container(
+        width: width,
+        height: height,
+        color: AppColors.neutralSoft,
+        child: CachedNetworkImage(
+          imageUrl: product.imageUrl,
+          fit: BoxFit.cover,
+          memCacheWidth: cacheSize,
+          memCacheHeight: cacheSize,
+          maxWidthDiskCache: cacheSize < 200 ? 200 : cacheSize,
+          maxHeightDiskCache: cacheSize < 200 ? 200 : cacheSize,
+          placeholder: (context, url) => const Center(
+            child: SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+          errorWidget: (context, url, error) => const Icon(
+            Icons.image_not_supported_outlined,
+            color: AppColors.textMuted,
           ),
         ),
-        // Add to Cart Button
-        if (isPastCutoff)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.red.shade50,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.red.shade200),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+      );
+    }
+
+    // Compact list tile (phones)
+    if (isMobile) {
+      return Row(
+        children: [
+          ClipRRect(
+            borderRadius: AppRadius.mdAll,
+            child: image(64, 64, 128),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.lock, size: 16, color: Colors.red.shade700),
-                const SizedBox(width: 6),
-                Text(
-                  'Cutoff Passed',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.red.shade700,
-                  ),
-                ),
+                name,
+                if (farmer != null) ...[
+                  const SizedBox(height: 2),
+                  farmer,
+                ],
+                const SizedBox(height: 4),
+                price,
               ],
             ),
-          )
-        else if (!inCart)
-          ElevatedButton(
-            onPressed: () {
-              try {
-                ref.read(scheduleCartsProvider.notifier).addItem(
-                      schedule,
-                      CartItemModel(
-                        productId: product.id,
-                        productName: product.displayName,
-                        productCategory: product.category,
-                        price: scheduleProduct.price,
-                        quantity: quantityIncrement,
-                        unit: product.unit,
-                        imageUrl: product.imageUrl,
-                        farmerId: scheduleProduct.farmerId,
-                        farmerName: productWithSchedule.farmerName,
-                        scheduleId: schedule.id,
-                        scheduleName: schedule.scheduleName,
-                        isDiscreteUnit: isDiscreteUnit,
-                        quantityIncrement: quantityIncrement,
-                      ),
-                    );
-              } catch (e) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(e.toString().replaceAll('Exception: ', '')),
-                    backgroundColor: Colors.red,
+          ),
+          const SizedBox(width: 8),
+          action,
+        ],
+      );
+    }
+
+    // Product card (tablet / desktop grid)
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(
+          color: inCart ? AppColors.primary.withValues(alpha: 0.5) : AppColors.border,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          image(double.infinity, imageHeight, 480),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  name,
+                  if (farmer != null) ...[
+                    const SizedBox(height: 4),
+                    farmer,
+                  ],
+                  const Spacer(),
+                  price,
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 36,
+                    child: action,
                   ),
-                );
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00C853),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+                ],
               ),
             ),
-            child: const Text('Add', style: TextStyle(fontSize: 12)),
-          )
-        else
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.remove_circle_outline),
-                color: Colors.red,
-                onPressed: () {
-                  try {
-                    ref
-                        .read(scheduleCartsProvider.notifier)
-                        .decrementQuantity(schedule.id, product.id);
-                  } catch (e) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content:
-                            Text(e.toString().replaceAll('Exception: ', '')),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
-                  }
-                },
-              ),
-              Text(
-                _formatQuantity(quantity, product.unit),
-                style:
-                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-              ),
-              IconButton(
-                icon: const Icon(Icons.add_circle_outline),
-                color: const Color(0xFF00C853),
-                onPressed: () {
-                  try {
-                    ref
-                        .read(scheduleCartsProvider.notifier)
-                        .incrementQuantity(schedule.id, product.id);
-                  } catch (e) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content:
-                            Text(e.toString().replaceAll('Exception: ', '')),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
-                  }
-                },
-              ),
-            ],
           ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -1794,88 +2067,6 @@ class _CustomerDashboardPageState extends ConsumerState<CustomerDashboardPage> {
     }
   }
 
-  Widget _buildCartSummary([ScrollController? scrollController]) {
-    // This method is kept for backward compatibility with old modal bottom sheet
-    // New implementation uses CartPage instead
-    final cartCount = ref.watch(cartCountProvider);
-
-    if (cartCount == 0) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.shopping_cart_outlined,
-                size: 80, color: Colors.grey[300]),
-            const SizedBox(height: 16),
-            Text(
-              'Your cart is empty',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: Colors.grey[700],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Add items to get started',
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey[500],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    // Show message to navigate to cart page
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.shopping_cart, size: 80, color: Colors.green[700]),
-            const SizedBox(height: 16),
-            Text(
-              'You have $cartCount item${cartCount > 1 ? 's' : ''} in cart',
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Tap "View Cart" to see your items',
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey[600],
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: () {
-                Navigator.pop(context); // Close modal if open
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const CartPage()),
-                );
-              },
-              icon: const Icon(Icons.shopping_cart),
-              label: const Text('View Cart'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4CAF50),
-                foregroundColor: Colors.white,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   // Get unique categories from products
   List<String> _getCategories(List<ProductWithSchedule> products) {
     final categories = products.map((p) => p.product.category).toSet().toList();
@@ -1897,76 +2088,19 @@ class _CustomerDashboardPageState extends ConsumerState<CustomerDashboardPage> {
     return farmers;
   }
 
-  // Build feature card
-  Widget _buildFeatureCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: color.withOpacity(0.3),
-          width: 1,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            color: color,
-            size: 24,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            title,
-            style: TextStyle(
-              color: Colors.black87,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            style: TextStyle(
-              color: Colors.grey[600],
-              fontSize: 10,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ),
-    );
-  }
-
   // Build category filter chip
   Widget _buildCategoryChip(String category) {
     final isSelected = _selectedCategory == category;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: FilterChip(
-        label: Text(category),
+      child: AppFilterChip(
+        label: category,
         selected: isSelected,
         onSelected: (selected) {
           setState(() {
             _selectedCategory = category;
           });
         },
-        selectedColor: const Color(0xFF00C853).withOpacity(0.2),
-        checkmarkColor: const Color(0xFF00C853),
-        backgroundColor: Colors.grey[100],
-        labelStyle: TextStyle(
-          color: isSelected ? const Color(0xFF00C853) : Colors.black87,
-          fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-        ),
       ),
     );
   }
@@ -1976,21 +2110,14 @@ class _CustomerDashboardPageState extends ConsumerState<CustomerDashboardPage> {
     final isSelected = _selectedFarmer == farmerId;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: FilterChip(
-        label: Text(farmerName),
+      child: AppFilterChip(
+        label: farmerName,
         selected: isSelected,
         onSelected: (selected) {
           setState(() {
             _selectedFarmer = farmerId;
           });
         },
-        selectedColor: const Color(0xFF00C853).withOpacity(0.2),
-        checkmarkColor: const Color(0xFF00C853),
-        backgroundColor: Colors.grey[100],
-        labelStyle: TextStyle(
-          color: isSelected ? const Color(0xFF00C853) : Colors.black87,
-          fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-        ),
       ),
     );
   }
@@ -2023,13 +2150,13 @@ class _AnimatedEmptyStateState extends State<_AnimatedEmptyState>
       vsync: this,
     )..repeat(reverse: true);
 
-    _bounceAnimation = Tween<double>(begin: -10, end: 10).animate(
+    _bounceAnimation = Tween<double>(begin: -8, end: 8).animate(
       CurvedAnimation(parent: _bounceController, curve: Curves.easeInOut),
     );
 
     // Rotate animation for decorative elements
     _rotateController = AnimationController(
-      duration: const Duration(seconds: 4),
+      duration: const Duration(seconds: 6),
       vsync: this,
     )..repeat();
 
@@ -2043,7 +2170,7 @@ class _AnimatedEmptyStateState extends State<_AnimatedEmptyState>
       vsync: this,
     )..repeat(reverse: true);
 
-    _fadeAnimation = Tween<double>(begin: 0.5, end: 1.0).animate(
+    _fadeAnimation = Tween<double>(begin: 0.7, end: 1.0).animate(
       CurvedAnimation(parent: _fadeController, curve: Curves.easeInOut),
     );
   }
@@ -2059,230 +2186,181 @@ class _AnimatedEmptyStateState extends State<_AnimatedEmptyState>
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 600;
-    final isTablet = MediaQuery.of(context).size.width >= 600 &&
-        MediaQuery.of(context).size.width < 1024;
+    final theme = Theme.of(context);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return Center(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: isMobile
-                    ? 24
-                    : isTablet
-                        ? 48
-                        : 64,
-                vertical: isMobile ? 32 : 48,
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // Animated illustration with floating vegetables
-                  SizedBox(
-                    height: isMobile
-                        ? 200
-                        : isTablet
-                            ? 250
-                            : 300,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        // Background circle with gradient
-                        Container(
-                          width: isMobile
-                              ? 180
-                              : isTablet
-                                  ? 220
-                                  : 260,
-                          height: isMobile
-                              ? 180
-                              : isTablet
-                                  ? 220
-                                  : 260,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                Colors.green[50]!,
-                                Colors.orange[50]!,
-                              ],
-                            ),
-                          ),
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 16 : 32,
+        vertical: isMobile ? 24 : 32,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: AppSurface(
+            padding: EdgeInsets.symmetric(
+              horizontal: isMobile ? 20 : 40,
+              vertical: isMobile ? 28 : 40,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Animated illustration with floating produce icons
+                SizedBox(
+                  height: isMobile ? 170 : 200,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // Background circle
+                      Container(
+                        width: isMobile ? 140 : 160,
+                        height: isMobile ? 140 : 160,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.primarySubtle,
                         ),
+                      ),
 
-                        // Rotating decorative elements (vegetables)
-                        ...List.generate(6, (index) {
-                          final angle = (index * 60.0) * 3.14159 / 180;
-                          final radius = isMobile
-                              ? 100.0
-                              : isTablet
-                                  ? 120.0
-                                  : 140.0;
+                      // Rotating decorative elements
+                      ...List.generate(6, (index) {
+                        final angle = (index * 60.0) * 3.14159 / 180;
+                        final radius = isMobile ? 70.0 : 84.0;
 
-                          return AnimatedBuilder(
-                            animation: _rotateAnimation,
-                            builder: (context, child) {
-                              final rotatedAngle = angle +
-                                  (_rotateAnimation.value * 2 * 3.14159);
-                              final x = radius * cos(rotatedAngle);
-                              final y = radius * sin(rotatedAngle);
-
-                              return Transform.translate(
-                                offset: Offset(x, y),
-                                child: _buildFloatingIcon(index),
-                              );
-                            },
-                          );
-                        }),
-
-                        // Center bouncing basket icon
-                        AnimatedBuilder(
-                          animation: _bounceAnimation,
+                        return AnimatedBuilder(
+                          animation: _rotateAnimation,
                           builder: (context, child) {
+                            final rotatedAngle = angle +
+                                (_rotateAnimation.value * 2 * 3.14159);
+                            final x = radius * cos(rotatedAngle);
+                            final y = radius * sin(rotatedAngle);
+
                             return Transform.translate(
-                              offset: Offset(0, _bounceAnimation.value),
-                              child: Container(
-                                padding: EdgeInsets.all(isMobile ? 20 : 24),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.green.withOpacity(0.2),
-                                      blurRadius: 20,
-                                      spreadRadius: 5,
-                                    ),
-                                  ],
-                                ),
-                                child: Icon(
-                                  Icons.shopping_basket,
-                                  size: isMobile
-                                      ? 60
-                                      : isTablet
-                                          ? 70
-                                          : 80,
-                                  color: Colors.green[600],
-                                ),
-                              ),
+                              offset: Offset(x, y),
+                              child: _buildFloatingIcon(index),
                             );
                           },
-                        ),
-                      ],
-                    ),
-                  ),
+                        );
+                      }),
 
-                  SizedBox(height: isMobile ? 32 : 40),
-
-                  // Animated title
-                  FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: Text(
-                      'No Fresh Deliveries Yet',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: isMobile
-                            ? 24
-                            : isTablet
-                                ? 28
-                                : 32,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey[800],
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-
-                  SizedBox(height: isMobile ? 12 : 16),
-
-                  // Subtitle
-                  Text(
-                    'Our farmers are preparing fresh organic produce for you',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: isMobile ? 14 : 16,
-                      color: Colors.grey[600],
-                      height: 1.5,
-                    ),
-                  ),
-
-                  SizedBox(height: isMobile ? 24 : 32),
-
-                  // Feature cards
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: isMobile ? 12 : 16,
-                    runSpacing: isMobile ? 12 : 16,
-                    children: [
-                      _buildFeatureCard(
-                        icon: Icons.eco,
-                        title: '100% Organic',
-                        color: Colors.green,
-                        isMobile: isMobile,
-                      ),
-                      _buildFeatureCard(
-                        icon: Icons.agriculture,
-                        title: 'Farm Fresh',
-                        color: Colors.orange,
-                        isMobile: isMobile,
+                      // Center bouncing basket icon
+                      AnimatedBuilder(
+                        animation: _bounceAnimation,
+                        builder: (context, child) {
+                          return Transform.translate(
+                            offset: Offset(0, _bounceAnimation.value),
+                            child: Container(
+                              padding: EdgeInsets.all(isMobile ? 16 : 20),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AppColors.primarySoft,
+                                ),
+                                boxShadow: AppShadows.md,
+                              ),
+                              child: Icon(
+                                Icons.shopping_basket_outlined,
+                                size: isMobile ? 44 : 52,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),
+                ),
 
-                  SizedBox(height: isMobile ? 24 : 32),
+                SizedBox(height: isMobile ? 20 : 28),
 
-                  // Call to action
-                  Container(
-                    padding: EdgeInsets.all(isMobile ? 16 : 20),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Colors.green[50]!,
-                          Colors.green[100]!,
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: Colors.green[200]!,
-                        width: 2,
-                      ),
+                // Title
+                FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: Text(
+                    'No Fresh Deliveries Yet',
+                    textAlign: TextAlign.center,
+                    style: (isMobile
+                            ? theme.textTheme.titleLarge
+                            : theme.textTheme.headlineSmall)
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+
+                const SizedBox(height: AppSpacing.sm),
+
+                // Subtitle
+                Text(
+                  'Our farmers are preparing fresh organic produce for you',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+                ),
+
+                const SizedBox(height: AppSpacing.xl),
+
+                // Feature pills
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: AppSpacing.md,
+                  runSpacing: AppSpacing.md,
+                  children: [
+                    _buildFeatureCard(
+                      icon: Icons.eco_outlined,
+                      title: '100% Organic',
+                      tone: AppTone.success,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.schedule,
-                          color: Colors.green[700],
-                          size: isMobile ? 20 : 24,
-                        ),
-                        SizedBox(width: isMobile ? 8 : 12),
-                        Flexible(
-                          child: Text(
-                            'New schedules will appear here soon!',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: isMobile ? 13 : 15,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.green[800],
-                            ),
+                    _buildFeatureCard(
+                      icon: Icons.agriculture_outlined,
+                      title: 'Farm Fresh',
+                      tone: AppTone.accent,
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: AppSpacing.xl),
+
+                // Call to action
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.md,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primarySubtle,
+                    borderRadius: AppRadius.mdAll,
+                    border: Border.all(color: AppColors.primarySoft),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.schedule,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                      SizedBox(width: AppSpacing.sm),
+                      Flexible(
+                        child: Text(
+                          'New schedules will appear here soon!',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primaryHover,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
   Widget _buildFloatingIcon(int index) {
-    final icons = [
+    const icons = [
       Icons.apple,
       Icons.eco,
       Icons.local_florist,
@@ -2291,31 +2369,26 @@ class _AnimatedEmptyStateState extends State<_AnimatedEmptyState>
       Icons.energy_savings_leaf,
     ];
 
-    final colors = [
-      Colors.red[400]!,
-      Colors.green[400]!,
-      Colors.pink[400]!,
-      Colors.lime[400]!,
-      Colors.teal[400]!,
-      Colors.lightGreen[400]!,
+    const colors = [
+      AppColors.error,
+      AppColors.success,
+      AppColors.accent,
+      AppColors.primary,
+      AppColors.warning,
+      AppColors.success,
     ];
 
     return Container(
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: colors[index].withOpacity(0.3),
-            blurRadius: 8,
-            spreadRadius: 2,
-          ),
-        ],
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.sm,
       ),
       child: Icon(
         icons[index],
-        size: 24,
+        size: 18,
         color: colors[index],
       ),
     );
@@ -2324,33 +2397,25 @@ class _AnimatedEmptyStateState extends State<_AnimatedEmptyState>
   Widget _buildFeatureCard({
     required IconData icon,
     required String title,
-    required Color color,
-    required bool isMobile,
+    required AppTone tone,
   }) {
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: isMobile ? 16 : 20,
-        vertical: isMobile ? 12 : 16,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: color.withOpacity(0.3),
-          width: 2,
-        ),
+        color: tone.background,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: color, size: isMobile ? 20 : 24),
-          SizedBox(width: isMobile ? 6 : 8),
+          Icon(icon, color: tone.foreground, size: 18),
+          const SizedBox(width: 6),
           Text(
             title,
             style: TextStyle(
-              fontSize: isMobile ? 12 : 14,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Color.lerp(color, Colors.black, 0.3),
+              color: tone.foreground,
             ),
           ),
         ],

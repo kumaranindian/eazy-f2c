@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:f2c/core/config/app_config.dart';
 import 'package:f2c/core/constants/app_constants.dart';
+import 'package:f2c/core/widgets/app_ui.dart';
 import 'package:f2c/core/widgets/f2c_logo.dart';
 import 'package:f2c/features/authentication/models/login_request.dart';
 import 'package:f2c/features/authentication/providers/login_provider.dart';
@@ -48,14 +48,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final loginState = ref.watch(loginProvider);
     final systemSetupCheck = ref.watch(systemSetupCheckProvider);
     final size = MediaQuery.of(context).size;
-    final isDesktop = size.width > 900;
+    final isDesktop = AuthSplitLayout.isWide(size.width);
+    final theme = Theme.of(context);
 
     // Show loading while checking system setup
     if (systemSetupCheck.isLoading) {
-      return Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
-        ),
+      return const Scaffold(
+        backgroundColor: AppColors.background,
+        body: AppLoadingState(),
       );
     }
 
@@ -66,10 +66,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           context.go(RouteNames.firstUserSetup);
         }
       });
-      return Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
-        ),
+      return const Scaffold(
+        backgroundColor: AppColors.background,
+        body: AppLoadingState(),
       );
     }
 
@@ -93,478 +92,218 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     });
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: Row(
-        children: [
-          if (isDesktop)
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      const Color(0xFFE8F5E9),
-                      const Color(0xFFC8E6C9),
-                    ],
-                  ),
-                ),
-                child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 280,
-                        height: 280,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(140),
-                        ),
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              ClipOval(
-                                child: Container(
-                                  width: 180,
-                                  height: 180,
-                                  color: Colors.white,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(20),
-                                    child: F2CLogo(
-                                      size: 140,
-                                      color: Colors.green[700],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'F2C',
-                                style: TextStyle(
-                                  fontSize: 48,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.green[700],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                      Text(
-                        'FARM2COMMUNITY',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.green[800],
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Bringing Freshness from Farms\nto Your Home',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.green[700],
-                        ),
-                      ),
-                      const SizedBox(height: 48),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _buildFeature(Icons.eco, 'Fresh & Healthy'),
-                          const SizedBox(width: 40),
-                          _buildFeature(Icons.support_agent, 'Support Farmers'),
-                          const SizedBox(width: 40),
-                          _buildFeature(Icons.home, 'Direct to Home'),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          Expanded(
-            child: Container(
-              color: Colors.white,
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.all(isDesktop ? 48 : 24),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 450),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (!isDesktop) ...[
-                          Center(
-                            child: Container(
-                              width: size.width * 0.25,
-                              height: size.width * 0.25,
-                              constraints: const BoxConstraints(
-                                minWidth: 80,
-                                minHeight: 80,
-                                maxWidth: 120,
-                                maxHeight: 120,
-                              ),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.white,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.1),
-                                    blurRadius: 10,
-                                    spreadRadius: 2,
-                                  ),
-                                ],
-                              ),
-                              child: ClipOval(
-                                child: Padding(
-                                  padding: EdgeInsets.all(size.width * 0.04),
-                                  child: F2CLogo(
-                                    size: size.width * 0.17,
-                                    color: Colors.green[700],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'F2C',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: size.width < 400 ? 28 : 32,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.green[700],
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                        ],
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Welcome Back!',
-                                  style: TextStyle(
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.grey[900],
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Login to your account',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: Colors.grey[600],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (isDesktop)
-                              TextButton.icon(
-                                onPressed: () {},
-                                icon: Icon(Icons.language,
-                                    size: 16, color: Colors.grey[600]),
-                                label: Text('English',
-                                    style: TextStyle(color: Colors.grey[600])),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 32),
-                        Container(
-                          decoration: BoxDecoration(
-                            color: Colors.grey[100],
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          padding: const EdgeInsets.all(4),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: _buildRoleTab(
-                                  'Admin / Staff',
-                                  Icons.admin_panel_settings_outlined,
-                                  _isAdminLogin,
-                                  () => setState(() => _isAdminLogin = true),
-                                ),
-                              ),
-                              Expanded(
-                                child: _buildRoleTab(
-                                  'Customer',
-                                  Icons.person_outline,
-                                  !_isAdminLogin,
-                                  () => setState(() => _isAdminLogin = false),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 32),
-                        Form(
-                          key: _formKey,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(
-                                'Username',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                  color: Colors.grey[700],
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              TextFormField(
-                                controller: _usernameController,
-                                decoration: InputDecoration(
-                                  hintText: 'Enter username',
-                                  prefixIcon: Icon(Icons.person_outline,
-                                      color: Colors.grey[600]),
-                                  filled: true,
-                                  fillColor: Colors.grey[50],
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                    borderSide:
-                                        BorderSide(color: Colors.grey[300]!),
-                                  ),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                    borderSide:
-                                        BorderSide(color: Colors.grey[300]!),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                    borderSide: BorderSide(
-                                        color: Colors.green[700]!, width: 2),
-                                  ),
-                                ),
-                                keyboardType: TextInputType.text,
-                                textInputAction: TextInputAction.next,
-                                validator: (value) {
-                                  if (value == null || value.trim().isEmpty) {
-                                    return 'Username is required';
-                                  }
-                                  return null;
-                                },
-                                enabled: loginState is! LoginLoading,
-                              ),
-                              const SizedBox(height: 20),
-                              Text(
-                                'Password',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                  color: Colors.grey[700],
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              TextFormField(
-                                controller: _passwordController,
-                                decoration: InputDecoration(
-                                  hintText: 'Enter password',
-                                  prefixIcon: Icon(Icons.lock_outline,
-                                      color: Colors.grey[600]),
-                                  suffixIcon: IconButton(
-                                    icon: Icon(
-                                      _obscurePassword
-                                          ? Icons.visibility_outlined
-                                          : Icons.visibility_off_outlined,
-                                      color: Colors.grey[600],
-                                    ),
-                                    onPressed: () {
-                                      setState(() {
-                                        _obscurePassword = !_obscurePassword;
-                                      });
-                                    },
-                                  ),
-                                  filled: true,
-                                  fillColor: Colors.grey[50],
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                    borderSide:
-                                        BorderSide(color: Colors.grey[300]!),
-                                  ),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                    borderSide:
-                                        BorderSide(color: Colors.grey[300]!),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                    borderSide: BorderSide(
-                                        color: Colors.green[700]!, width: 2),
-                                  ),
-                                ),
-                                obscureText: _obscurePassword,
-                                textInputAction: TextInputAction.done,
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return 'Password is required';
-                                  }
-                                  return null;
-                                },
-                                enabled: loginState is! LoginLoading,
-                                onFieldSubmitted: (_) => _handleLogin(),
-                              ),
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  SizedBox(
-                                    height: 20,
-                                    width: 20,
-                                    child: Checkbox(
-                                      value: _rememberMe,
-                                      onChanged: loginState is LoginLoading
-                                          ? null
-                                          : (value) {
-                                              setState(() {
-                                                _rememberMe = value ?? false;
-                                              });
-                                            },
-                                      activeColor: Colors.green[700],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Remember me',
-                                    style: TextStyle(
-                                        fontSize: 14, color: Colors.grey[700]),
-                                  ),
-                                  const Spacer(),
-                                  TextButton(
-                                    onPressed: loginState is LoginLoading
-                                        ? null
-                                        : () {
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                    'Contact administrator to reset password'),
-                                                behavior:
-                                                    SnackBarBehavior.floating,
-                                              ),
-                                            );
-                                          },
-                                    child: Text(
-                                      'Forgot Password?',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: Colors.green[700],
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 24),
-                              ElevatedButton(
-                                onPressed: loginState is LoginLoading
-                                    ? null
-                                    : _handleLogin,
-                                style: ElevatedButton.styleFrom(
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 16),
-                                  backgroundColor: Colors.green[700],
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  elevation: 0,
-                                ),
-                                child: loginState is LoginLoading
-                                    ? const Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          SizedBox(
-                                            height: 20,
-                                            width: 20,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                          SizedBox(width: 12),
-                                          Text(
-                                            'Signing in...',
-                                            style: TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ],
-                                      )
-                                    : const Text(
-                                        'Login',
-                                        style: TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600),
-                                      ),
-                              ),
-                              const SizedBox(height: 24),
-                              Center(
-                                child: Text(
-                                  '🔒 Your data is secure with us. We never share your information.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.grey[600],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRoleTab(
-      String label, IconData icon, bool isSelected, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2))
-                ]
-              : null,
-        ),
-        child: Row(
+      backgroundColor: AppColors.background,
+      body: AuthSplitLayout(
+        footer: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              size: 18,
-              color: isSelected ? Colors.green[700] : Colors.grey[600],
+            const Icon(Icons.lock_outline, size: 14, color: AppColors.textMuted),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                'Your data is secure with us. We never share your information.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+              ),
             ),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                color: isSelected ? Colors.green[700] : Colors.grey[600],
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Welcome Back!',
+                        style: theme.textTheme.headlineSmall,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'Login to your account',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ],
+                  ),
+                ),
+                if (isDesktop)
+                  TextButton.icon(
+                    onPressed: () {},
+                    style: TextButton.styleFrom(foregroundColor: AppColors.textTertiary),
+                    icon: const Icon(Icons.language, size: 16),
+                    label: const Text('English'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.neutralSoft,
+                borderRadius: AppRadius.mdAll,
+                border: Border.all(color: AppColors.border),
+              ),
+              padding: const EdgeInsets.all(AppSpacing.xs),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _buildRoleTab(
+                      'Admin / Staff',
+                      Icons.admin_panel_settings_outlined,
+                      _isAdminLogin,
+                      () => setState(() => _isAdminLogin = true),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: _buildRoleTab(
+                      'Customer',
+                      Icons.person_outline,
+                      !_isAdminLogin,
+                      () => setState(() => _isAdminLogin = false),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const AuthFieldLabel('Username'),
+                  TextFormField(
+                    controller: _usernameController,
+                    decoration: const InputDecoration(
+                      hintText: 'Enter username',
+                      prefixIcon: Icon(Icons.person_outline, size: 20),
+                    ),
+                    keyboardType: TextInputType.text,
+                    textInputAction: TextInputAction.next,
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Username is required';
+                      }
+                      return null;
+                    },
+                    enabled: loginState is! LoginLoading,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  const AuthFieldLabel('Password'),
+                  TextFormField(
+                    controller: _passwordController,
+                    decoration: InputDecoration(
+                      hintText: 'Enter password',
+                      prefixIcon: const Icon(Icons.lock_outline, size: 20),
+                      suffixIcon: IconButton(
+                        tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 20,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _obscurePassword = !_obscurePassword;
+                          });
+                        },
+                      ),
+                    ),
+                    obscureText: _obscurePassword,
+                    textInputAction: TextInputAction.done,
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Password is required';
+                      }
+                      return null;
+                    },
+                    enabled: loginState is! LoginLoading,
+                    onFieldSubmitted: (_) => _handleLogin(),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: Checkbox(
+                                value: _rememberMe,
+                                onChanged: loginState is LoginLoading
+                                    ? null
+                                    : (value) {
+                                        setState(() {
+                                          _rememberMe = value ?? false;
+                                        });
+                                      },
+                                activeColor: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Flexible(
+                              child: Text(
+                                'Remember me',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: loginState is LoginLoading
+                            ? null
+                            : () {
+                                ScaffoldMessenger.of(context)
+                                    .showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Contact administrator to reset password',
+                                    ),
+                                    behavior:
+                                        SnackBarBehavior.floating,
+                                  ),
+                                );
+                              },
+                        child: const Text('Forgot Password?'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  ElevatedButton(
+                    onPressed: loginState is LoginLoading
+                        ? null
+                        : _handleLogin,
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    child: loginState is LoginLoading
+                        ? const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SizedBox(
+                                height: 18,
+                                width: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              SizedBox(width: 12),
+                              Text('Signing in...'),
+                            ],
+                          )
+                        : const Text('Login'),
+                  ),
+                ],
               ),
             ),
           ],
@@ -573,24 +312,403 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     );
   }
 
-  Widget _buildFeature(IconData icon, String label) {
+  Widget _buildRoleTab(
+    String label,
+    IconData icon,
+    bool isSelected,
+    VoidCallback onTap,
+  ) {
+    final color = isSelected ? AppColors.primary : AppColors.textTertiary;
+    return GestureDetector(
+      onTap: onTap,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.surface : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            boxShadow: isSelected ? AppShadows.sm : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 18, color: color),
+              const SizedBox(width: AppSpacing.sm),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    color: isSelected ? AppColors.textPrimary : AppColors.textTertiary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shared frame for the authentication screens (login, first-run setup,
+/// change password).
+///
+///  * Desktop (>= 1200px): split screen. Left: Farm2Community brand panel on
+///    a subtle green gradient. Right: the form in a card, at most
+///    [maxFormWidth] wide.
+///  * Tablet / phone: a single centred card with a compact logo header.
+class AuthSplitLayout extends StatelessWidget {
+  const AuthSplitLayout({
+    required this.child,
+    super.key,
+    this.maxFormWidth = 420,
+    this.footer,
+  });
+
+  /// Contents of the form card.
+  final Widget child;
+  final double maxFormWidth;
+
+  /// Optional small print shown under the card.
+  final Widget? footer;
+
+  static bool isWide(double width) => ResponsiveBreakpoints.isDesktop(width);
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = isWide(constraints.maxWidth);
+        final isPhone = ResponsiveBreakpoints.isPhone(constraints.maxWidth);
+
+        final card = Container(
+          padding: EdgeInsets.all(isPhone ? AppSpacing.xl : AppSpacing.xxl),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: AppRadius.xlAll,
+            border: Border.all(color: AppColors.border),
+            boxShadow: AppShadows.md,
+          ),
+          child: child,
+        );
+
+        final formColumn = ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxFormWidth),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!wide) ...[
+                const _AuthCompactBrand(),
+                const SizedBox(height: AppSpacing.xl),
+              ],
+              card,
+              if (footer != null) ...[
+                const SizedBox(height: AppSpacing.lg),
+                footer!,
+              ],
+            ],
+          ),
+        );
+
+        final formPane = SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.symmetric(
+                horizontal: wide ? AppSpacing.xxxl : (isPhone ? AppSpacing.lg : AppSpacing.xl),
+                vertical: wide ? AppSpacing.xxxl : AppSpacing.xxl,
+              ),
+              child: formColumn,
+            ),
+          ),
+        );
+
+        if (!wide) {
+          return DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [AppColors.primarySubtle, AppColors.background],
+              ),
+            ),
+            child: SizedBox.expand(child: formPane),
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Expanded(flex: 5, child: _AuthBrandPanel()),
+            Expanded(
+              flex: 6,
+              child: ColoredBox(color: AppColors.background, child: formPane),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Label shown above an auth form field.
+class AuthFieldLabel extends StatelessWidget {
+  const AuthFieldLabel(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w500,
+            ),
+      ),
+    );
+  }
+}
+
+class _AuthLogoMark extends StatelessWidget {
+  const _AuthLogoMark({this.size = 48});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(size * 0.14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(size * 0.28),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.sm,
+      ),
+      child: F2CLogo(size: size * 0.72, color: AppColors.primary),
+    );
+  }
+}
+
+/// Logo + name shown above the card on tablet and phone.
+class _AuthCompactBrand extends StatelessWidget {
+  const _AuthCompactBrand();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const _AuthLogoMark(size: 64),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          AppConstants.appFullName,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: AppColors.primaryHover,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xxs),
+        Text(
+          'Bringing freshness from farms to your home',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+}
+
+/// Left half of the desktop auth layout.
+class _AuthBrandPanel extends StatelessWidget {
+  const _AuthBrandPanel();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.primarySubtle, AppColors.primarySoft],
+        ),
+        border: Border(right: BorderSide(color: AppColors.border)),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Soft decorative shapes; purely visual.
+          Positioned(
+            top: -120,
+            right: -100,
+            child: _softCircle(320),
+          ),
+          Positioned(
+            bottom: -140,
+            left: -80,
+            child: _softCircle(360),
+          ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: IntrinsicHeight(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.xxxl),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const _AuthLogoMark(size: 44),
+                              const SizedBox(width: AppSpacing.md),
+                              Text(
+                                AppConstants.appName,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primaryHover,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Spacer(),
+                          const SizedBox(height: AppSpacing.xxl),
+                          Text(
+                            AppConstants.appFullName.toUpperCase(),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: AppColors.primary,
+                              letterSpacing: 1.4,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 480),
+                            child: Text(
+                              'Bringing freshness from farms to your home.',
+                              style: theme.textTheme.displaySmall?.copyWith(
+                                fontSize: 34,
+                                height: 1.2,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 460),
+                            child: Text(
+                              'Farm2Community connects local farmers directly with '
+                              'the communities they feed: order fresh produce, '
+                              'track every delivery and support the people who '
+                              'grow your food.',
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                color: AppColors.textSecondary,
+                                height: 1.5,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xxl),
+                          const _BrandFeature(
+                            icon: Icons.eco_outlined,
+                            title: 'Fresh & healthy',
+                            message: 'Seasonal produce, straight from the farm.',
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          const _BrandFeature(
+                            icon: Icons.agriculture_outlined,
+                            title: 'Support farmers',
+                            message: 'Buy directly from local growers.',
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          const _BrandFeature(
+                            icon: Icons.home_outlined,
+                            title: 'Direct to home',
+                            message: 'Delivered to your community on schedule.',
+                          ),
+                          const Spacer(),
+                          const SizedBox(height: AppSpacing.xxl),
+                          Text(
+                            '© ${AppConstants.appFullName}',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Widget _softCircle(double size) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.white.withValues(alpha: 0.35),
+        ),
+      ),
+    );
+  }
+}
+
+class _BrandFeature extends StatelessWidget {
+  const _BrandFeature({
+    required this.icon,
+    required this.title,
+    required this.message,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          padding: const EdgeInsets.all(12),
+          width: 40,
+          height: 40,
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
+            color: AppColors.surface,
+            borderRadius: AppRadius.mdAll,
+            border: Border.all(color: AppColors.border),
           ),
-          child: Icon(icon, color: Colors.green[700], size: 28),
+          child: Icon(icon, size: 20, color: AppColors.primary),
         ),
-        const SizedBox(height: 8),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: Colors.green[800],
-            fontWeight: FontWeight.w500,
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.titleSmall),
+              const SizedBox(height: 2),
+              Text(message, style: theme.textTheme.bodyMedium),
+            ],
           ),
         ),
       ],
