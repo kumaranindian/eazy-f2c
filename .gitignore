@@ -63,3 +63,6 @@ firebase_options*.dart
 
 # Coverage
 coverage/
+
+android/.gradle/
+.firebase/
